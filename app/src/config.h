@@ -1,7 +1,6 @@
 #ifndef __CONFIG_H__
 #define __CONFIG_H__
 
-#define ZEPHYR_ADDR		"fdde:ad00:beef::5"
 #define SERVER_ADDR		"fd00:dead:beef::2"
 #define SERVER_PORT		1883
 
@@ -12,7 +11,7 @@
 
 #define APP_MQTT_BUFFER_SIZE	128
 
-#define MQTT_CLIENTID		"zephyr_publisher"
+#define MQTT_CLIENTID		"catwheel"
 
 
 #endif
