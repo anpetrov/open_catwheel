@@ -6,6 +6,8 @@ LOG_MODULE_REGISTER(open_catwheel, LOG_LEVEL_DBG);
 #include <zephyr/kernel.h>
 #include <zephyr/net/mqtt.h>
 #include <zephyr/net/socket.h>
+#include <zephyr/posix/arpa/inet.h>
+#include <zephyr/posix/poll.h>
 #include <zephyr/random/random.h>
 #include <zephyr/settings/settings.h>
 #include <zephyr/shell/shell.h>
@@ -21,8 +23,10 @@ LOG_MODULE_REGISTER(open_catwheel, LOG_LEVEL_DBG);
 #include <string.h>
 
 #include "config.h"
+#include "low_power.h"
 
 int32_t measure(const struct device *scale_dev);
+int32_t battery_level(void);
 
 /* Buffers for MQTT client. */
 static uint8_t rx_buffer[APP_MQTT_BUFFER_SIZE];
@@ -40,7 +44,7 @@ static int nfds;
 static bool connected;
 
 #define GPIO_DATA_PIN 5
-#define GPIO_NAME "foo"
+#define GPIO_NAME "DOUT"
 
 static const struct gpio_dt_spec hx711_pwr =
     GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), hx711_power_gpios);
@@ -62,6 +66,16 @@ void scale_power(bool on) {
 }
 
 K_MUTEX_DEFINE(scale_mutex);
+
+static void tare_save(int32_t tare) {
+  if (tare <= 0) {
+    return;
+  }
+  int rc = settings_save_one("persisted/tare", &tare, sizeof(tare));
+  if (rc != 0) {
+    LOG_ERR("tare save failed: %d", rc);
+  }
+}
 
 void tare_work_handler(struct k_work *work) {
   const struct device *hx711_dev = DEVICE_DT_GET_ANY(avia_hx711);
@@ -85,9 +99,10 @@ void tare_work_handler(struct k_work *work) {
   }
 
   scale_power(1);
-  uint32_t tare = avia_hx711_tare(hx711_dev, 5);
+  int32_t tare = avia_hx711_tare(hx711_dev, 5);
   LOG_INF("new auto tare = %d", tare);
   scale_power(0);
+  tare_save(tare);
   if (g_first_tare)
     g_first_tare = false;
 out:
@@ -97,15 +112,17 @@ out:
 static int cmd_tare(const struct shell *sh, size_t argc, char *argv[]) {
   scale_power(1);
   const struct device *hx711_dev = DEVICE_DT_GET_ANY(avia_hx711);
-  uint32_t tare = avia_hx711_tare(hx711_dev, 5);
+  int32_t tare = avia_hx711_tare(hx711_dev, 5);
   LOG_INF("manual new tare = %d", tare);
   scale_power(0);
+  tare_save(tare);
   return 0;
 }
 
 K_WORK_DEFINE(tare_work, tare_work_handler);
 static int cmd_autotare(const struct shell *sh, size_t argc, char *argv[]) {
   k_work_submit(&tare_work);
+  return 0;
 }
 
 SHELL_STATIC_SUBCMD_SET_CREATE(
@@ -371,7 +388,7 @@ static int publisher(void) {
   SUCCESS_OR_EXIT(rc);
 
   i = 0;
-  while (i++ < CONFIG_NET_SAMPLE_APP_MAX_ITERATIONS && connected) {
+  while (i++ < CONFIG_NET_APP_MAX_ITERATIONS && connected) {
     r = -1;
 
     rc = mqtt_ping(&client_ctx);
@@ -394,7 +411,7 @@ static int publisher(void) {
     r = 0;
   }
 
-  rc = mqtt_disconnect(&client_ctx);
+  rc = mqtt_disconnect(&client_ctx, NULL);
   PRINT_RESULT("mqtt_disconnect", rc);
 
   LOG_INF("Bye!");
@@ -421,17 +438,17 @@ static int start_app(void) {
     }
 
     LOG_INF("publishing data..");
-    while (!CONFIG_NET_SAMPLE_APP_MAX_CONNECTIONS ||
-           i++ < CONFIG_NET_SAMPLE_APP_MAX_CONNECTIONS) {
+    while (!CONFIG_NET_APP_MAX_CONNECTIONS ||
+           i++ < CONFIG_NET_APP_MAX_CONNECTIONS) {
       r = publisher();
 
-      if (!CONFIG_NET_SAMPLE_APP_MAX_CONNECTIONS) {
+      if (!CONFIG_NET_APP_MAX_CONNECTIONS) {
         k_sleep(K_MSEC(5000));
       }
     }
     LOG_INF("done publishing..");
     uint32_t triggers = atomic_get(&g_triggers);
-    // settings_save_one("foo/triggers", &triggers, sizeof(triggers));
+    settings_save_one("persisted/triggers", &triggers, sizeof(triggers));
     LOG_ERR("batt level %d", battery_level());
   }
   return 0;
@@ -443,8 +460,8 @@ static void magnet_cb(const struct device *port, struct gpio_callback *cb,
   k_work_reschedule(&cooldown_work, K_MSEC(3000));
 }
 
-static int foo_settings_set(const char *name, size_t len,
-                            settings_read_cb read_cb, void *cb_arg) {
+static int persisted_settings_set(const char *name, size_t len,
+                                  settings_read_cb read_cb, void *cb_arg) {
   const char *next;
   int rc;
 
@@ -455,16 +472,40 @@ static int foo_settings_set(const char *name, size_t len,
 
     rc = read_cb(cb_arg, &g_triggers, sizeof(g_triggers));
     if (rc >= 0) {
+      LOG_INF("restored triggers %ld", atomic_get(&g_triggers));
       return 0;
     }
 
     return rc;
   }
 
+  if (settings_name_steq(name, "tare", &next) && !next) {
+    int32_t tare;
+
+    if (len != sizeof(tare)) {
+      return -EINVAL;
+    }
+
+    rc = read_cb(cb_arg, &tare, sizeof(tare));
+    if (rc < 0) {
+      return rc;
+    }
+
+    const struct device *scale_dev = DEVICE_DT_GET_ANY(avia_hx711);
+    if (tare > 0 && device_is_ready(scale_dev)) {
+      struct sensor_value val = {.val1 = tare, .val2 = 0};
+      sensor_attr_set(scale_dev, HX711_SENSOR_CHAN_WEIGHT,
+                      SENSOR_ATTR_OFFSET, &val);
+      LOG_INF("restored tare %d", tare);
+    }
+    return 0;
+  }
+
   return -ENOENT;
 }
 
-struct settings_handler my_conf = {.name = "foo", .h_set = foo_settings_set};
+struct settings_handler my_conf = {.name = "persisted",
+                                   .h_set = persisted_settings_set};
 
 #define DT_SPEC_AND_COMMA(node_id, prop, idx)                                  \
   ADC_DT_SPEC_GET_BY_IDX(node_id, idx),

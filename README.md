@@ -5,12 +5,17 @@ Uses Thread for communication, operates as Sleepy End Device. Consumes 30uA in s
 with 1 sec poll interval.
 
 ## building
+From the west workspace root (the folder containing `.west/`):
 ```
-west build -b ebyte_e73_custom/nrf52840 open_catwheel/app
+west build -b ebyte_e73_custom/nrf52840 open_catwheel/app -d open_catwheel/build
 ```
+This builds with sysbuild, which also builds the MCUboot bootloader image
+(configured via `app/sysbuild.conf` and the flash partitions in
+`boards/vendor/ebyte_e73_custom_nrf52840.dts`).
+
 ## flashing
 ```
-flash -d zephyr/build/ -r pyocd
+west flash -d open_catwheel/build --runner pyocd
 ```
 
 ## Setting with Home Assistant

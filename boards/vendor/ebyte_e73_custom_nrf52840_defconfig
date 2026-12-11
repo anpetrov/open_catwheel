@@ -19,7 +19,12 @@ CONFIG_SERIAL=n
 CONFIG_CONSOLE=y
 CONFIG_UART_CONSOLE=n
 
+# Legacy clock-control symbols remain the way to select the LF clock source
+# for MPSL (see nrf/subsys/mpsl/init/mpsl_init.c). The E73 module has no
+# 32k crystal, so keep running off the RC oscillator with calibration,
+# matching the previous configuration. CLOCK_CONTROL_NRF_SHELL dropped: it
+# broke the mcuboot image config (SHELL=n there aborts on unsatisfied deps).
+CONFIG_CLOCK_CONTROL_NRF=y
 CONFIG_CLOCK_CONTROL_NRF_K32SRC_RC=y
 CONFIG_CLOCK_CONTROL_NRF_CALIBRATION_PERIOD=2000
 CONFIG_CLOCK_CONTROL_NRF_K32SRC_20PPM=y
-CONFIG_CLOCK_CONTROL_NRF_SHELL=y

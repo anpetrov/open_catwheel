@@ -1,6 +1,5 @@
+# Declares this repo as a Zephyr module so the out-of-tree board in
+# boards/vendor/ is found when the application is built from app/.
 build:
-  kconfig: Kconfig
-  cmake: .
   settings:
     board_root: .
-    dts_root: .

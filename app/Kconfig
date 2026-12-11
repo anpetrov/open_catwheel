@@ -1,6 +1,6 @@
 mainmenu "Open catwheel application"
 
-config NET_SAMPLE_APP_MAX_ITERATIONS
+config NET_APP_MAX_ITERATIONS
 	int "Number of times to Publish sample MQTT messages"
 	default 500
 	help
@@ -8,12 +8,12 @@ config NET_SAMPLE_APP_MAX_ITERATIONS
 	  before exiting. A value of zero means that the messages are sent
 	  forever.
 
-config NET_SAMPLE_APP_MAX_CONNECTIONS
+config NET_APP_MAX_CONNECTIONS
 	int "Number of times to connect to the MQTT server"
 	default 1
 	help
 	  Number of times to connect to the MQTT server. With each connection
-	  send NET_SAMPLE_APP_MAX_ITERATIONS amount of MQTT sample messages.
+	  send NET_APP_MAX_ITERATIONS amount of MQTT sample messages.
 	  A value of zero means to continue forever.
 
 config BISON_OTA
