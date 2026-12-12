@@ -34,9 +34,13 @@
 /* LF21235TMR rotation sensor, magnets on the ring perimeter */
 #define ROTATION_PORT    1
 #define ROTATION_PIN     4
-/* Battery divider into the SAADC; AIN0..7 are P1.04..P1.11 on the nRF54L15,
- * so AIN4 is P1.08 -- a pad nothing else uses. Update when the divider is
- * actually wired; until then battery_level() just reads the floating pad. */
+/* Battery divider into the SAADC. On the nRF54L15 the AIN mapping is NOT
+ * contiguous: AIN0..3 = P1.04..P1.07 (all spoken for here), then a gap --
+ * P1.08 is EXTREF (the SAADC's external-reference pin, NOT a channel),
+ * P1.09/P1.10 are plain GPIO/TAMPC -- and AIN4..7 = P1.11..P1.14. So the
+ * NRF_SAADC_AIN4 below routes the mux to P1.11, a pad nothing on this
+ * board uses (P1.14/AIN7 is the HX711 SCK, never sampled). Fallback if
+ * P1.11 is not reachable on the module: AIN5 = P1.12. */
 #define BATTERY_AIN      NRF_SAADC_AIN4
 
 / {
@@ -62,7 +66,7 @@
  * the nRF54L15 has no VDD input, so a divider is required: 3x AA reaches
  * ~4.8 V fresh, far above the pad's VDD+0.3 limit.
  *
- *   3xAA + --[R1 10M]-- P1.08 (AIN4) --[R2 1M]-- GND
+ *   3xAA + --[R1 10M]-- P1.11 (AIN4) --[R2 1M]-- GND
  *                            +----||----+  (C 100nF, at the pin)
  *
  * The tap is on the RAW pack, not the switched HX711 rail: that switch

@@ -519,7 +519,7 @@ static const struct adc_dt_spec adc_channels[] = {
     DT_FOREACH_PROP_ELEM(DT_PATH(zephyr_user), io_channels, DT_SPEC_AND_COMMA)};
 
 /* Divider ratio of the battery sense network: R1 = 10M from the raw 3x AA
- * pack to P1.08/AIN4, R2 = 1M to GND, 100nF reservoir at the pin (see
+ * pack to P1.11/AIN4, R2 = 1M to GND, 100nF reservoir at the pin (see
  * app.overlay). Pin voltage is Vbat/11. */
 #define BATTERY_DIVIDER 11
 

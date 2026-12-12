@@ -55,11 +55,11 @@ persisted across reboots in the settings storage partition.
 
 The device runs from 3x AA (up to ~4.8 V fresh), above the nRF54L15 pin and
 SAADC limits, so battery voltage is measured through an external divider
-into P1.08 / SAADC AIN4 (`channel@0` in `app/app.overlay`; the nRF54L15 has
+into P1.11 / SAADC AIN4 (`channel@0` in `app/app.overlay`; the nRF54L15 has
 no internal VDD input, unlike the nRF52 this port came from):
 
 ```
-3xAA + --[R1 10M]-- P1.08 --[R2 1M]-- GND
+3xAA + --[R1 10M]-- P1.11 --[R2 1M]-- GND
                        +---||---+   (C 100nF, at the pin)
 ```
 
@@ -84,7 +84,7 @@ All from `app/app.overlay` -- soldered wiring of the ME54BS01 board:
 | HX711 / load-cell power enable (load switch) | `zephyr,user hx711_power-gpios` | P1.05 |
 | HX711 SCK | `hx711 sck-gpios` | P1.14 |
 | HX711 DOUT | `hx711 dout-gpios` | P1.06 |
-| Battery divider (10M/1M + 100nF) | `zephyr,user io-channels` → SAADC ch0 | AIN4 (P1.08) |
+| Battery divider (10M/1M + 100nF) | `zephyr,user io-channels` → SAADC ch0 | AIN4 (P1.11) |
 
 P1.04..P1.07 are the DK `uart20` console pads, so the serial console,
 serial shell and UART log backend are all off (`CONFIG_SERIAL=n` +
