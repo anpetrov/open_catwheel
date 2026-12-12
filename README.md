@@ -1,15 +1,20 @@
 # Open Catwheel run detector
 
 Detect 'onefastcat' wheel turning, and publish MQTT message with number of rotations.
-Uses Thread for communication, operates as Sleepy End Device. Consumes 30uA in sleep mode,
-with 1 sec poll interval.
+Uses Thread for communication, operates as Sleepy End Device.
 
 ## Hardware
 
-A custom PCB built around the EBYTE E73-TBB module (nRF52840), battery-powered,
-sitting next to the wheel base. The firmware never sleeps deeper than the nRF52
-System ON idle: rotation events must wake it instantly, so the LF clock and
-GPIOTE stay alive.
+A custom PCB around the **Minew ME54BS01 module (nRF54L15)** — the same
+module as [open_catwheel_display](../open_catwheel_display) — battery-powered,
+sitting next to the wheel base. There is no board definition in this repo:
+the firmware is built for `nrf54l15dk/nrf54l15/cpuapp` and everything that
+differs on the module is described in `app/app.overlay`.
+
+> **The pin numbers in `app/app.overlay` are placeholders** -- the module
+> was swapped from the old EBYTE E73 (nRF52840) design and is not soldered
+> yet. Update the `#define`s at the top of the overlay once the wiring is
+> known; no C file references raw pins.
 
 ### Rotation detection
 
@@ -23,10 +28,10 @@ burst are what the device publishes as `distance`.
 The sensor is a Littelfuse LF21235TMR — a TMR (tunneling magnetoresistance)
 omnipolar switch with a push-pull output, Z-axis sensing, 17 G operate / 10 G
 release points, and a 1.5 µA supply current that is constant whether a magnet
-is near or not. It is wired to P0.05 with the internal pull-up and a GPIO
-interrupt; the push-pull output and the Schmitt-trigger hysteresis inside the
-part give clean edges with no external components beyond a supply bypass
-capacitor.
+is near or not. It is wired to the rotation input (`rotation-gpios` in
+`app/app.overlay`) with the internal pull-up and a GPIO interrupt; the
+push-pull output and the Schmitt-trigger hysteresis inside the part give
+clean edges with no external components beyond a supply bypass capacitor.
 
 A reed switch was *not* used, deliberately: its contact closure has to be
 read through an external pull-up resistor, which draws continuous current for
@@ -39,49 +44,50 @@ during a cat's workout is count edges.
 ### Weight measurement
 
 A load cell under the wheel base is read by an HX711 24-bit ADC
-(`avia,hx711` driver). The HX711 and the load-cell bridge are power-gated by a
-GPIO (P1.11) and are dead except during a measurement: the scale is powered
-up, tared (5-sample average), and read once the wheel has been still for 3
-seconds, then powered down again. The wheel auto-tares 10 s after boot
-(assuming an empty wheel) and hourly; tare and rotation counts are persisted
-across reboots in the NVS settings partition.
+(`avia,hx711` driver). The HX711 and the load-cell bridge are power-gated by
+a GPIO (`hx711_power-gpios`) and are dead except during a measurement: the
+scale is powered up, tared (5-sample average), and read once the wheel has
+been still for 3 seconds, then powered down again. The wheel auto-tares 10 s
+after boot (assuming an empty wheel) and hourly; tare and rotation counts are
+persisted across reboots in the settings storage partition.
 
 ### Battery
 
-Battery voltage is measured with the nRF52 SAADC on the internal VDD/5
-divider (no external divider draws anything); it is read on every published
-event and written to the log. On boot the firmware also programs the GPIO
-supply (UICR REGOUT0) to 3.3 V so the sensor and the HX711 run at their
-nominal voltage.
+Battery voltage is measured with the SAADC on an external divider into an
+analog input (`channel@0` in `app/app.overlay`; the nRF54L15 has no internal
+VDD input, unlike the nRF52 this port came from). It is read on every
+published event and written to the log.
 
 ### Pins
 
-| Pin | Function |
-|-----|----------|
-| P0.05 | LF21235TMR output (rotation input, pull-up, edge interrupt) |
-| P1.11 | HX711 / load-cell power enable |
-| P0.30 | HX711 SCK |
-| P0.03 | HX711 DOUT |
-| P0.06 / P0.08 | UART0 TX/RX (declared in DT; serial is disabled in the defconfig) |
-| SAADC ch0 | battery voltage (VDD/5) |
+All from `app/app.overlay` — **placeholders, to be corrected after
+soldering**:
 
-The E73 module has no 32 kHz crystal, so the low-frequency clock runs from the
-internal RC oscillator with periodic calibration (see
-`boards/vendor/ebyte_e73_custom_nrf52840_defconfig`) — this is what makes the
-1 s SED poll interval accurate enough. Debug output goes to RTT, not UART.
+| Signal | DT handle | Placeholder |
+|--------|-----------|-------------|
+| LF21235TMR output (rotation input, pull-up, edge interrupt) | `zephyr,user rotation-gpios` | P1.03 |
+| HX711 / load-cell power enable | `zephyr,user hx711_power-gpios` | P1.02 |
+| HX711 SCK | `hx711 sck-gpios` | P1.00 |
+| HX711 DOUT | `hx711 dout-gpios` | P1.01 |
+| Battery divider | `zephyr,user io-channels` → SAADC ch0 | AIN4 (P1.11) |
+| Console UART | DK default `uart20` (P1.04/P1.05) | — |
+
+Debug output goes to RTT (with the telnet shell over Thread for interactive
+work); the LF clock on the nRF54L15 runs from the internal RC oscillator, as
+in open_catwheel_display — no 32 kHz crystal is assumed.
 
 ## building
 From the west workspace root (the folder containing `.west/`):
 ```
-west build -b ebyte_e73_custom/nrf52840 open_catwheel/app -d open_catwheel/build
+west build -b nrf54l15dk/nrf54l15/cpuapp open_catwheel/app -d open_catwheel/build
 ```
 This builds with sysbuild, which also builds the MCUboot bootloader image
-(configured via `app/sysbuild.conf` and the flash partitions in
-`boards/vendor/ebyte_e73_custom_nrf52840.dts`).
+(configured via `app/sysbuild.conf`; flash partitions come from the
+Partition Manager defaults for the nrf54l15dk).
 
 ## flashing
 ```
-west flash -d open_catwheel/build --runner pyocd
+west flash -d open_catwheel/build
 ```
 
 ## Setting with Home Assistant

@@ -43,8 +43,12 @@ static int nfds;
 
 static bool connected;
 
-#define GPIO_DATA_PIN 5
-#define GPIO_NAME "DOUT"
+/* Wheel rotation sensor (LF21235TMR, magnets on the ring perimeter), the
+ * HX711 power rail and the battery divider all live in devicetree now:
+ * /zephyr,user in app/app.overlay. Pins are placeholders until the ME54BS01
+ * module is soldered; update the overlay, not this file. */
+static const struct gpio_dt_spec rotation =
+    GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), rotation_gpios);
 
 static const struct gpio_dt_spec hx711_pwr =
     GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), hx711_power_gpios);
@@ -555,7 +559,10 @@ int32_t battery_level(void) {
 }
 
 static void gpio_output_voltage_setup(void) {
+#if defined(NRF52_SERIES)
   // Configure UICR_REGOUT0 register only if it is set to default value.
+  // nRF52-only: the regulator trim lives in UICR there. The nRF54L15 has no
+  // REGOUT0; its supply config is fixed by the board's regulators/DK design.
   if ((NRF_UICR->REGOUT0 & UICR_REGOUT0_VOUT_Msk) ==
       (UICR_REGOUT0_VOUT_DEFAULT << UICR_REGOUT0_VOUT_Pos)) {
     NRF_NVMC->CONFIG = NVMC_CONFIG_WEN_Wen;
@@ -573,6 +580,7 @@ static void gpio_output_voltage_setup(void) {
     // System reset is needed to update UICR registers.
     NVIC_SystemReset();
   }
+#endif /* NRF52_SERIES */
 }
 
 int32_t measure(const struct device *scale_dev) {
@@ -593,8 +601,6 @@ int32_t measure(const struct device *scale_dev) {
 }
 
 int main(void) {
-  const struct device *gpio_dev;
-
   gpio_output_voltage_setup();
 
   settings_subsys_init();
@@ -603,20 +609,12 @@ int main(void) {
 
   low_power_enable();
 
-  gpio_dev = DEVICE_DT_GET(DT_NODELABEL(gpio0));
-  if (!device_is_ready(gpio_dev)) {
-    printk("GPIO device %s is not ready!\n", gpio_dev->name);
-    return 0;
-  }
-
-  int ret =
-      gpio_pin_configure(gpio_dev, GPIO_DATA_PIN, GPIO_INPUT | GPIO_PULL_UP);
+  int ret = gpio_pin_configure_dt(&rotation, GPIO_INPUT | GPIO_PULL_UP);
   if (ret) {
-    printk("Error configuring " GPIO_NAME "%d!\n", GPIO_DATA_PIN);
+    printk("Error configuring rotation input (%d)!\n", ret);
   }
 
-  ret = gpio_pin_interrupt_configure(gpio_dev, GPIO_DATA_PIN,
-                                     GPIO_INT_EDGE_TO_ACTIVE);
+  ret = gpio_pin_interrupt_configure_dt(&rotation, GPIO_INT_EDGE_TO_ACTIVE);
   if (ret) {
     printk("error in interrupt conifgure\n");
     return ret;
@@ -624,8 +622,8 @@ int main(void) {
 
   static struct gpio_callback gpio_cb;
 
-  gpio_init_callback(&gpio_cb, magnet_cb, BIT(GPIO_DATA_PIN));
-  gpio_add_callback(gpio_dev, &gpio_cb);
+  gpio_init_callback(&gpio_cb, magnet_cb, BIT(rotation.pin));
+  gpio_add_callback(rotation.port, &gpio_cb);
 
   gpio_pin_configure_dt(&hx711_pwr, GPIO_OUTPUT_INACTIVE);
 

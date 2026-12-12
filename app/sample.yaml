@@ -7,6 +7,6 @@ common:
   sysbuild: true
   build_only: true
   integration_platforms:
-    - ebyte_e73_custom/nrf52840
+    - nrf54l15dk/nrf54l15/cpuapp
 tests:
   app.default: {}

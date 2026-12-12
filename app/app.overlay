@@ -1,0 +1,85 @@
+/*
+ * open_catwheel on the Minew ME54BS01 module (nRF54L15).
+ *
+ * Same trick as open_catwheel_display: the firmware is built for
+ * nrf54l15dk/nrf54l15/cpuapp and this overlay replaces everything that
+ * differs between the DK and the module. The DK's own buttons and LEDs are
+ * disabled below so they cannot sit on module pins.
+ *
+ * THE PIN NUMBERS BELOW ARE PLACEHOLDERS -- the module is not soldered yet.
+ * When the wiring is known, update the #defines; nothing else in the
+ * application references raw pins (main.c reads them all from zephyr,user).
+ */
+
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/adc/adc.h>
+#include <zephyr/dt-bindings/adc/nrf-saadc.h>
+
+/* HX711 load-currency amplifier */
+#define HX711_SCK_PORT   1
+#define HX711_SCK_PIN    0
+#define HX711_DOUT_PORT  1
+#define HX711_DOUT_PIN   1
+/* Power rail to the HX711 (drained when not weighing) */
+#define HX711_PWR_PORT   1
+#define HX711_PWR_PIN    2
+/* LF21235TMR rotation sensor, magnets on the ring perimeter */
+#define ROTATION_PORT    1
+#define ROTATION_PIN     3
+/* Battery divider into the SAADC (AIN4 = P1.11 on the DK's mapping) */
+#define BATTERY_AIN      NRF_SAADC_AIN4
+
+/ {
+	zephyr,user {
+		io-channels = <&adc 0>;
+		hx711_power-gpios = <&gpio1 HX711_PWR_PIN GPIO_ACTIVE_HIGH>;
+		rotation-gpios = <&gpio1 ROTATION_PIN GPIO_ACTIVE_HIGH>;
+	};
+};
+
+/ {
+	hx711 {
+		compatible = "avia,hx711";
+		status = "okay";
+		label = "HX711";
+		dout-gpios = <&gpio1 HX711_DOUT_PIN (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+		sck-gpios = <&gpio1 HX711_SCK_PIN GPIO_ACTIVE_HIGH>;
+	};
+};
+
+/*
+ * Battery voltage. On the old E73 board this was VDD/5 on the nRF52 SAADC;
+ * the nRF54L15 has no VDD input, so a divider into an AIN is assumed --
+ * confirm the pin and the divider ratio with the soldered module.
+ */
+&adc {
+	status = "okay";
+	compatible = "nordic,nrf-saadc";
+
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	channel@0 {
+		reg = <0>;
+		zephyr,gain = "ADC_GAIN_1_2";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,input-positive = <BATTERY_AIN>;
+		zephyr,resolution = <12>;
+		zephyr,oversampling = <4>;
+	};
+};
+
+/*
+ * DK hardware that does not exist on the module. Kept off so that a shell
+ * command or a stray overlay cannot take a pad from under the sensors.
+ */
+&button0 { status = "disabled"; };
+&button1 { status = "disabled"; };
+&button2 { status = "disabled"; };
+&button3 { status = "disabled"; };
+
+&led0 { status = "disabled"; };
+&led1 { status = "disabled"; };
+&led2 { status = "disabled"; };
+&led3 { status = "disabled"; };
