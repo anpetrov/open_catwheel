@@ -59,8 +59,23 @@
 
 /*
  * Battery voltage. On the old E73 board this was VDD/5 on the nRF52 SAADC;
- * the nRF54L15 has no VDD input, so a divider into an AIN is assumed --
- * confirm the pin and the divider ratio with the soldered module.
+ * the nRF54L15 has no VDD input, so a divider is required: 3x AA reaches
+ * ~4.8 V fresh, far above the pad's VDD+0.3 limit.
+ *
+ *   HX711 V+ (after the P1.05 load switch) --[R1 68k]-- P1.08 (AIN4)
+ *                                        P1.08 --[R2 68k]-- GND
+ *
+ * The top of the divider hangs off the SWITCHED rail, not the raw battery:
+ * a raw tap would need >=10M total to keep idle drain under 0.5 uA (the
+ * device sleeps at ~30 uA), and the SADC cannot settle that source
+ * impedance at any acquisition time (max ~250k at 320us). On the switched
+ * rail the divider is dead whenever the scale is off, so 68k/68k is free
+ * and gives a 34k source impedance that settles in ~40us (we ask for 80).
+ *
+ * Gain 1/4 => full scale VREF_INT(0.9V)/(1/4) = 3.6V; the pin sees
+ * Vbat/2 <= 2.4V at 4.8V, inside the VDD+0.3 pad limit with margin.
+ * battery_level() powers the rail, reads, scales by BATTERY_DIVIDER and
+ * drops the rail again.
  */
 &adc {
 	status = "okay";
@@ -71,9 +86,9 @@
 
 	channel@0 {
 		reg = <0>;
-		zephyr,gain = "ADC_GAIN_1_2";
+		zephyr,gain = "ADC_GAIN_1_4";
 		zephyr,reference = "ADC_REF_INTERNAL";
-		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 80)>;
 		zephyr,input-positive = <BATTERY_AIN>;
 		zephyr,resolution = <12>;
 		zephyr,oversampling = <4>;
