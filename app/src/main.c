@@ -518,9 +518,10 @@ struct settings_handler my_conf = {.name = "persisted",
 static const struct adc_dt_spec adc_channels[] = {
     DT_FOREACH_PROP_ELEM(DT_PATH(zephyr_user), io_channels, DT_SPEC_AND_COMMA)};
 
-/* Divider ratio of the battery sense network (R1 = R2 = 68k from the
- * switched HX711 rail to P1.08/AIN4, see app.overlay). */
-#define BATTERY_DIVIDER 2
+/* Divider ratio of the battery sense network: R1 = 10M from the raw 3x AA
+ * pack to P1.08/AIN4, R2 = 1M to GND, 100nF reservoir at the pin (see
+ * app.overlay). Pin voltage is Vbat/11. */
+#define BATTERY_DIVIDER 11
 
 int32_t battery_level(void) {
   int err;
@@ -539,24 +540,18 @@ int32_t battery_level(void) {
     return level;
   }
 
-  /* The top of the divider hangs off the switched HX711 rail (see
-   * app.overlay): power it up, let the rail and the divider node settle,
-   * sample, drop the rail again. The 34k source impedance is settled by
-   * the 80us acquisition time configured in devicetree.
+  /* The divider hangs off the raw pack and is always live (0.44 uA max),
+   * so there is no rail to bring up; the 100nF reservoir keeps the node
+   * stiff through the 40us acquisition configured in devicetree.
    */
-  scale_power(1);
-  k_msleep(2);
-
   err = adc_channel_setup_dt(&adc_channels[0]);
   if (err < 0) {
     printk("Could not setup channel #%d (%d)\n", 0, err);
-    scale_power(0);
     return level;
   }
   (void)adc_sequence_init_dt(&adc_channels[0], &sequence);
 
   err = adc_read(adc_channels[0].dev, &sequence);
-  scale_power(0);
   if (err < 0) {
     printk("Could not read (%d)\n", err);
     return level;
@@ -571,7 +566,7 @@ int32_t battery_level(void) {
   }
 
   /* adc_raw_to_millivolts_dt gives the voltage at the pin; undo the
-   * divider to report true battery millivolts. */
+   * 1/11 divider to report true battery millivolts. */
   return val_mv * BATTERY_DIVIDER;
 }
 

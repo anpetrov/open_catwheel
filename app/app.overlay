@@ -62,20 +62,25 @@
  * the nRF54L15 has no VDD input, so a divider is required: 3x AA reaches
  * ~4.8 V fresh, far above the pad's VDD+0.3 limit.
  *
- *   HX711 V+ (after the P1.05 load switch) --[R1 68k]-- P1.08 (AIN4)
- *                                        P1.08 --[R2 68k]-- GND
+ *   3xAA + --[R1 10M]-- P1.08 (AIN4) --[R2 1M]-- GND
+ *                            +----||----+  (C 100nF, at the pin)
  *
- * The top of the divider hangs off the SWITCHED rail, not the raw battery:
- * a raw tap would need >=10M total to keep idle drain under 0.5 uA (the
- * device sleeps at ~30 uA), and the SADC cannot settle that source
- * impedance at any acquisition time (max ~250k at 320us). On the switched
- * rail the divider is dead whenever the scale is off, so 68k/68k is free
- * and gives a 34k source impedance that settles in ~40us (we ask for 80).
+ * The tap is on the RAW pack, not the switched HX711 rail: that switch
+ * feeds a 3.3 V regulator, so measuring it says nothing about the cells.
+ * The 11M chain drains Vbat/11M <= 0.44 uA at 4.8 V -- ~1.5% on top of
+ * the ~30 uA SED idle, i.e. noise against a multi-month battery budget.
  *
- * Gain 1/4 => full scale VREF_INT(0.9V)/(1/4) = 3.6V; the pin sees
- * Vbat/2 <= 2.4V at 4.8V, inside the VDD+0.3 pad limit with margin.
- * battery_level() powers the rail, reads, scales by BATTERY_DIVIDER and
- * drops the rail again.
+ * The 100 nF reservoir across R2 is NOT optional: the nRF54L15 SADC tops
+ * out at 40 us acquisition (TACQ is 9 bits x 125 ns, see adc_nrfx_saadc.c)
+ * and cannot settle a R1||R2 ~ 909k source unaided. With the cap the
+ * divider pre-charges a stiff node and the sample capacitor shares charge
+ * with 100nF instead of with a megaohm source; the sample-time budget
+ * then only covers droop across R1||R2 (~0.2 mV in 40us).
+ *
+ * Ratio 1/11: pin sees Vbat/11 <= 0.44 V at 4.8 V, inside the pad limit
+ * and inside the gain-1 full scale of VREF_INT (0.9 V) with headroom for
+ * a 5.1 V lithium pack. battery_level() scales the pin millivolts by
+ * BATTERY_DIVIDER (11) to report true battery voltage.
  */
 &adc {
 	status = "okay";
@@ -86,9 +91,11 @@
 
 	channel@0 {
 		reg = <0>;
-		zephyr,gain = "ADC_GAIN_1_4";
+		zephyr,gain = "ADC_GAIN_1";
 		zephyr,reference = "ADC_REF_INTERNAL";
-		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 80)>;
+		/* 40us is the hard maximum on this part (TACQ <= 319 steps
+		 * of 125ns); 80us silently fails channel setup with -EINVAL. */
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
 		zephyr,input-positive = <BATTERY_AIN>;
 		zephyr,resolution = <12>;
 		zephyr,oversampling = <4>;
