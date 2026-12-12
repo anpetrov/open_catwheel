@@ -71,8 +71,10 @@ the cells). A 100 nF reservoir across R2 is recommended but not mandatory
 here: R1||R2 = 200k already settles within the SADC's 40 us acquisition
 ceiling, and the cap mainly pre-stiffens the node and filters divider noise.
 `battery_level()` multiplies the pin millivolts by
-`BATTERY_DIVIDER_X100` (1100 = x11.00) and writes true battery mV to the log
-at boot; `main.c` lists alternate R1/R2 pairs and their constants.
+`BATTERY_DIVIDER_X100` (1100 = x11.00); the result is published as the
+`voltage` field (battery millivolts, e.g. `{"distance": 512, "weight": 3820,
+"voltage": 4180}`) of the MQTT payload and logged at boot; `main.c` lists
+alternate R1/R2 pairs and their constants.
 
 Use 1 % thin-film resistors; the ratio sets the absolute accuracy.
 

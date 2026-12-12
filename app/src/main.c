@@ -243,9 +243,13 @@ void mqtt_evt_handler(struct mqtt_client *const client,
 }
 
 static char *get_mqtt_payload(enum mqtt_qos qos) {
-  static char payload[64] = {0};
-  snprintf(payload, sizeof(payload), "{\"distance\": %ld, \"weight\": %i}",
-           atomic_get(&g_triggers), g_weight);
+  static char payload[128] = {0};
+  /* Fresh reading per publish: the divider is always live on the raw
+   * pack, so one 40us-acquisition sample is all it costs. */
+  int voltage_mv = (int)battery_level();
+  snprintf(payload, sizeof(payload),
+           "{\"distance\": %ld, \"weight\": %i, \"voltage\": %d}",
+           atomic_get(&g_triggers), g_weight, voltage_mv);
 
   return payload;
 }
