@@ -518,10 +518,17 @@ struct settings_handler my_conf = {.name = "persisted",
 static const struct adc_dt_spec adc_channels[] = {
     DT_FOREACH_PROP_ELEM(DT_PATH(zephyr_user), io_channels, DT_SPEC_AND_COMMA)};
 
-/* Divider ratio of the battery sense network: R1 = 10M from the raw 3x AA
- * pack to P1.11/AIN4, R2 = 1M to GND, 100nF reservoir at the pin (see
- * app.overlay). Pin voltage is Vbat/11. */
-#define BATTERY_DIVIDER 11
+/* Battery divider network: R1 from the raw 3x AA pack to P1.11/AIN4,
+ * R2 to GND, 100nF reservoir at the pin (see app.overlay). Stock tops
+ * out at 2.2M, so the build pairs are (exact ratios, scale = (R1+R2)/R2):
+ *
+ *   R1            R2     ratio   drain @4.8V   BATTERY_DIVIDER_X100
+ *   2.2M          220k   1/11    2.0 uA        1100  <- as soldered
+ *   2.2M + 2.2M   220k   1/21    1.0 uA        2100
+ *
+ * (Substitutes, same X100 recipe: 2.2M/100k -> 2300, 2.2M/330k -> 767,
+ * 4.4M/470k -> 1036. 470k on a single 2.2M is too close to full scale.) */
+#define BATTERY_DIVIDER_X100 1100
 
 int32_t battery_level(void) {
   int err;
@@ -566,8 +573,8 @@ int32_t battery_level(void) {
   }
 
   /* adc_raw_to_millivolts_dt gives the voltage at the pin; undo the
-   * 1/11 divider to report true battery millivolts. */
-  return val_mv * BATTERY_DIVIDER;
+   * divider to report true battery millivolts. */
+  return val_mv * BATTERY_DIVIDER_X100 / 100;
 }
 
 static void gpio_output_voltage_setup(void) {

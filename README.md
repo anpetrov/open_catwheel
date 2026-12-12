@@ -59,18 +59,20 @@ into P1.11 / SAADC AIN4 (`channel@0` in `app/app.overlay`; the nRF54L15 has
 no internal VDD input, unlike the nRF52 this port came from):
 
 ```
-3xAA + --[R1 10M]-- P1.11 --[R2 1M]-- GND
-                       +---||---+   (C 100nF, at the pin)
+3xAA + --[R1 2.2M]-- P1.11 --[R2 220k]-- GND
+                         +---||---+   (C 100nF, at the pin)
 ```
 
-10M/1M gives a 1/11 ratio (pin sees <= 0.44 V at 4.8 V, sampled at gain 1
-against the 0.9 V internal reference) and drains <= 0.44 uA -- the tap is on
-the raw pack, not the switched HX711 rail (that switch feeds a 3.3 V
-regulator, which says nothing about the cells). The 100 nF reservoir across
-R2 is required: the SADC acquisition time is capped at 40 us and cannot
-settle a ~900 k source on its own. `battery_level()` multiplies the pin
-millivolts by `BATTERY_DIVIDER` (11) and writes true battery mV to the log
-at boot.
+2.2M/220k gives an exact 1/11 ratio (2.2M = 10 x 220k), so the pin sees
+<= 0.44 V at 4.8 V, sampled at gain 1 against the 0.9 V internal reference,
+and the chain drains <= 2 uA -- the tap is on the raw pack, not the switched
+HX711 rail (that switch feeds a 3.3 V regulator, which says nothing about
+the cells). A 100 nF reservoir across R2 is recommended but not mandatory
+here: R1||R2 = 200k already settles within the SADC's 40 us acquisition
+ceiling, and the cap mainly pre-stiffens the node and filters divider noise.
+`battery_level()` multiplies the pin millivolts by
+`BATTERY_DIVIDER_X100` (1100 = x11.00) and writes true battery mV to the log
+at boot; `main.c` lists alternate R1/R2 pairs and their constants.
 
 Use 1 % thin-film resistors; the ratio sets the absolute accuracy.
 
@@ -84,7 +86,7 @@ All from `app/app.overlay` -- soldered wiring of the ME54BS01 board:
 | HX711 / load-cell power enable (load switch) | `zephyr,user hx711_power-gpios` | P1.05 |
 | HX711 SCK | `hx711 sck-gpios` | P1.14 |
 | HX711 DOUT | `hx711 dout-gpios` | P1.06 |
-| Battery divider (10M/1M + 100nF) | `zephyr,user io-channels` → SAADC ch0 | AIN4 (P1.11) |
+| Battery divider (2.2M/220k, 1/11) | `zephyr,user io-channels` → SAADC ch0 | AIN4 (P1.11) |
 
 P1.04..P1.07 are the DK `uart20` console pads, so the serial console,
 serial shell and UART log backend are all off (`CONFIG_SERIAL=n` +
