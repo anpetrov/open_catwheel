@@ -3,12 +3,20 @@
  *
  * Same trick as open_catwheel_display: the firmware is built for
  * nrf54l15dk/nrf54l15/cpuapp and this overlay replaces everything that
- * differs between the DK and the module. The DK's own buttons and LEDs are
- * disabled below so they cannot sit on module pins.
+ * differs between the DK and the module. The DK's own buttons, LEDs and
+ * console UART are disabled below so they cannot sit on module pins.
  *
- * THE PIN NUMBERS BELOW ARE PLACEHOLDERS -- the module is not soldered yet.
- * When the wiring is known, update the #defines; nothing else in the
- * application references raw pins (main.c reads them all from zephyr,user).
+ * Soldered wiring:
+ *   P1.04  LF21235TMR rotation output
+ *   P1.14  HX711 SCK
+ *   P1.06  HX711 DOUT
+ *   P1.05  load switch for the HX711 / load-cell rail
+ *
+ * All four are on pads the DK's uart20 pinctrl claims (TX 1.04, RX 1.05,
+ * RTS 1.06, CTS 1.07), which is why &uart20 is disabled here AND
+ * CONFIG_SERIAL=n is set in prj.conf -- a live uarte driver re-applies its
+ * pin states on init and PM transitions and would take the pads back.
+ * Console/shell/logging run over RTT and telnet instead.
  */
 
 #include <zephyr/dt-bindings/gpio/gpio.h>
@@ -17,16 +25,18 @@
 
 /* HX711 load-currency amplifier */
 #define HX711_SCK_PORT   1
-#define HX711_SCK_PIN    0
+#define HX711_SCK_PIN    14
 #define HX711_DOUT_PORT  1
-#define HX711_DOUT_PIN   1
+#define HX711_DOUT_PIN   6
 /* Power rail to the HX711 (drained when not weighing) */
 #define HX711_PWR_PORT   1
-#define HX711_PWR_PIN    2
+#define HX711_PWR_PIN    5
 /* LF21235TMR rotation sensor, magnets on the ring perimeter */
 #define ROTATION_PORT    1
-#define ROTATION_PIN     3
-/* Battery divider into the SAADC (AIN4 = P1.11 on the DK's mapping) */
+#define ROTATION_PIN     4
+/* Battery divider into the SAADC; AIN0..7 are P1.04..P1.11 on the nRF54L15,
+ * so AIN4 is P1.08 -- a pad nothing else uses. Update when the divider is
+ * actually wired; until then battery_level() just reads the floating pad. */
 #define BATTERY_AIN      NRF_SAADC_AIN4
 
 / {
@@ -71,9 +81,18 @@
 };
 
 /*
- * DK hardware that does not exist on the module. Kept off so that a shell
- * command or a stray overlay cannot take a pad from under the sensors.
+ * DK hardware that does not exist on this module, or that sits on module
+ * pins. Kept off so that a shell command or a stray overlay cannot take a
+ * pad from under the sensors.
+ *
+ * uart20: the DK console -- TX P1.04, RX P1.05, RTS P1.06, CTS P1.07 are
+ * the rotation input, the HX711 load switch and the DOUT line here.
+ * CONFIG_SERIAL=n (prj.conf) keeps the driver from being built at all;
+ * disabling the node additionally keeps the pad assignment out of the
+ * devicetree so nothing can resurrect it.
  */
+&uart20 { status = "disabled"; };
+
 &button0 { status = "disabled"; };
 &button1 { status = "disabled"; };
 &button2 { status = "disabled"; };

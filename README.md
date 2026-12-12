@@ -60,21 +60,23 @@ published event and written to the log.
 
 ### Pins
 
-All from `app/app.overlay` — **placeholders, to be corrected after
-soldering**:
+All from `app/app.overlay` -- soldered wiring of the ME54BS01 board:
 
-| Signal | DT handle | Placeholder |
-|--------|-----------|-------------|
-| LF21235TMR output (rotation input, pull-up, edge interrupt) | `zephyr,user rotation-gpios` | P1.03 |
-| HX711 / load-cell power enable | `zephyr,user hx711_power-gpios` | P1.02 |
-| HX711 SCK | `hx711 sck-gpios` | P1.00 |
-| HX711 DOUT | `hx711 dout-gpios` | P1.01 |
-| Battery divider | `zephyr,user io-channels` → SAADC ch0 | AIN4 (P1.11) |
-| Console UART | DK default `uart20` (P1.04/P1.05) | — |
+| Signal | DT handle | Pin |
+|--------|-----------|-----|
+| LF21235TMR output (rotation input, pull-up, edge interrupt) | `zephyr,user rotation-gpios` | P1.04 |
+| HX711 / load-cell power enable (load switch) | `zephyr,user hx711_power-gpios` | P1.05 |
+| HX711 SCK | `hx711 sck-gpios` | P1.14 |
+| HX711 DOUT | `hx711 dout-gpios` | P1.06 |
+| Battery divider | `zephyr,user io-channels` → SAADC ch0 | AIN4 (P1.08), divider still to be wired |
 
-Debug output goes to RTT (with the telnet shell over Thread for interactive
-work); the LF clock on the nRF54L15 runs from the internal RC oscillator, as
-in open_catwheel_display — no 32 kHz crystal is assumed.
+P1.04..P1.07 are the DK `uart20` console pads, so the serial console,
+serial shell and UART log backend are all off (`CONFIG_SERIAL=n` +
+`&uart20` disabled) -- they would fight the sensors for the pads via
+`pinctrl`. Debug output goes to RTT (console, shell and logs over SEGGER),
+the interactive shell is telnet over Thread; the LF clock on the nRF54L15
+runs from the internal RC oscillator, as in open_catwheel_display -- no
+32 kHz crystal is assumed.
 
 ## building
 From the west workspace root (the folder containing `.west/`):
