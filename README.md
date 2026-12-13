@@ -56,14 +56,23 @@ comparable -- the difference is only the LDO's own quiescent current.)
 **Open question: where do the remaining ~55 µA go?** Everything accounted
 for on the board side sums to ~5 µA. Suspects, in order:
 
-1. **Is the LDO really an MCP1702?** The pin-compatible MCP1700 draws
-   ~60 µA quiescent -- eerily close to the entire discrepancy, and the
-   part numbers differ by one digit. Check the marking.
-2. **EN / switch not fully off.** With EN = 0 the TPS22929 should read
+1. **Counterfeit/mislabeled LDO.** The marking reads MCP1702, but the
+   pin-compatible MCP1700 idles at ~60 µA -- eerily the size of the whole
+   discrepancy -- and counterfeits/mismarks of this exact pattern are a
+   known thing. Decisive test: lift/inject and measure the LDO's own
+   3.3 V-side current with everything else disconnected.
+2. **Parked-state dependence of the rotation sensor (fixed in firmware).**
+   The rotation input used to carry an internal pull-up; while the TMR
+   parks its push-pull output LOW (magnet away -- the usual parked state)
+   that pulls ~250 uA through the sensor. The 110 uA figure above was
+   therefore taken with the output HIGH (or no wheel); in the field the
+   average was worse. When re-measuring, take idle in BOTH parked states
+   (magnet near / magnet away) and expect them to match now.
+3. **EN / switch not fully off.** With EN = 0 the TPS22929 should read
    ~0.1 µA; if the board ever added a pull-up on EN it would fight the
    nRF's internal ~13 k pull-down on P1.05. Idle check: HX711 V+ must
    measure 0 V and P1.05/EN below 0.4 V.
-3. Leaky bulk capacitors on the 4.5 V side (electrolytic/tantalum
+4. Leaky bulk capacitors on the 4.5 V side (electrolytic/tantalum
    leakage is µA-scale at these sizes).
 
 ### Rotation detection
@@ -79,9 +88,12 @@ The sensor is a Littelfuse LF21235TMR — a TMR (tunneling magnetoresistance)
 omnipolar switch with a push-pull output, Z-axis sensing, 17 G operate / 10 G
 release points, and a 1.5 µA supply current that is constant whether a magnet
 is near or not. It is wired to the rotation input (`rotation-gpios` in
-`app/app.overlay`) with the internal pull-up and a GPIO interrupt; the
-push-pull output and the Schmitt-trigger hysteresis inside the part give
-clean edges with no external components beyond a supply bypass capacitor.
+`app/app.overlay`) with a GPIO interrupt and **no pull resistor** — the
+push-pull output drives both states, and an internal pull-up would burn
+~3.3 V / 13 kΩ ≈ 250 µA whenever the sensor parks its output LOW (the
+magnet-away state, i.e. parked most of the time). The push-pull output and
+the Schmitt-trigger hysteresis inside the part give clean edges with no
+external components beyond a supply bypass capacitor.
 
 A reed switch was *not* used, deliberately: its contact closure has to be
 read through an external pull-up resistor, which draws continuous current for
@@ -135,7 +147,7 @@ All from `app/app.overlay` -- soldered wiring of the ME54BS01 board:
 
 | Signal | DT handle | Pin |
 |--------|-----------|-----|
-| LF21235TMR output (rotation input, pull-up, edge interrupt) | `zephyr,user rotation-gpios` | P1.04 |
+| LF21235TMR output (rotation input, no pull, rising-edge interrupt) | `zephyr,user rotation-gpios` | P1.04 |
 | HX711 / load-cell power enable (load switch) | `zephyr,user hx711_power-gpios` | P1.05 |
 | HX711 SCK | `hx711 sck-gpios` | P1.14 |
 | HX711 DOUT | `hx711 dout-gpios` | P1.06 |

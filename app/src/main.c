@@ -659,7 +659,13 @@ int main(void) {
 
   low_power_enable();
 
-  int ret = gpio_pin_configure_dt(&rotation, GPIO_INPUT | GPIO_PULL_UP);
+  /* Deliberately NO pull resistors: the LF21235 output is push-pull and
+   * drives both states, so a pull is pure waste -- with an internal
+   * pull-up (~13k), the common parked state with the magnet away
+   * (output LOW) burns ~3.3V/13k ~= 250 uA through the sensor's output
+   * transistor. Pulls are only needed for open-drain outputs.
+   */
+  int ret = gpio_pin_configure_dt(&rotation, GPIO_INPUT);
   if (ret) {
     printk("Error configuring rotation input (%d)!\n", ret);
   }
