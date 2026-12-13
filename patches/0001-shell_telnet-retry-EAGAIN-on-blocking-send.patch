@@ -1,0 +1,47 @@
+diff --git a/subsys/shell/backends/shell_telnet.c b/subsys/shell/backends/shell_telnet.c
+index b00aa44d2e7..70cc582191d 100644
+--- a/subsys/shell/backends/shell_telnet.c
++++ b/subsys/shell/backends/shell_telnet.c
+@@ -32,6 +32,12 @@ struct shell_telnet *sh_telnet;
+ #define TELNET_MIN_COMMAND_LEN 2
+ #define TELNET_WILL_DO_COMMAND_LEN 3
+ 
++/* Bounded EAGAIN backoff for the blocking send path: window-full on a
++ * slow 6LoWPAN link is transient, so wait up to ~5 s before giving up.
++ */
++#define TELNET_EAGAIN_RETRIES 50
++#define TELNET_EAGAIN_RETRY_MS 100
++
+ #define SOCK_ID_IPV4_LISTEN 0
+ #define SOCK_ID_IPV6_LISTEN 1
+ #define SOCK_ID_CLIENT      2
+@@ -184,6 +190,7 @@ static void telnet_reply_command(struct telnet_simple_command *cmd)
+ static int telnet_send(bool block)
+ {
+ 	int ret;
++	int eagain_retries = 0;
+ 	uint8_t *msg = sh_telnet->line_out.buf;
+ 	uint16_t len = sh_telnet->line_out.len;
+ 
+@@ -207,6 +214,21 @@ static int telnet_send(bool block)
+ 			return -EAGAIN;
+ 		}
+ 
++		/* A blocking send on a TCP socket whose send window is full
++		 * returns EAGAIN immediately: net_tcp_queue() explicitly
++		 * asks the caller to "try at a later time" (the zero-window
++		 * probe guarantees the window reopens). Over a slow, lossy
++		 * 6LoWPAN link behind a SED parent this is transient
++		 * backpressure, not a dead connection -- wait for send
++		 * space and retry (bounded) instead of dropping the shell
++		 * session at the first hiccup.
++		 */
++		if (block && ret < 0 && errno == EAGAIN &&
++		    ++eagain_retries < TELNET_EAGAIN_RETRIES) {
++			k_msleep(TELNET_EAGAIN_RETRY_MS);
++			continue;
++		}
++
+ 		if (ret < 0) {
+ 			ret = -errno;
+ 			LOG_ERR("Failed to send %d, shutting down", -ret);

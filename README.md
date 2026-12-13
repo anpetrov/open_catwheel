@@ -170,6 +170,21 @@ This builds with sysbuild, which also builds the MCUboot bootloader image
 (configured via `app/sysbuild.conf`; flash partitions come from the
 Partition Manager defaults for the nrf54l15dk).
 
+### Required zephyr-tree patch
+
+`patches/0001-shell_telnet-retry-EAGAIN-on-blocking-send.patch` fixes the
+telnet shell dropping the session (`Failed to send 105` / `Error -105,
+shutting down`) whenever the TCP send window briefly fills -- normal,
+transient backpressure on a lossy 6LoWPAN link behind a SED parent. The
+kernel's `net_tcp_queue()` explicitly asks senders to retry later, but
+Zephyr's `shell_telnet.c` treats the EAGAIN as fatal. The patch retries
+the blocking send for up to ~5 s. Apply after any `west update` wipes it:
+```
+git -C zephyr apply open_catwheel/patches/0001-shell_telnet-retry-EAGAIN-on-blocking-send.patch
+```
+(Together with `CONFIG_NET_PKT_TX_COUNT=32` / `CONFIG_NET_BUF_TX_COUNT=32`
+in `prj.conf`, which make the stalls themselves rarer.)
+
 ## flashing
 ```
 west flash -d open_catwheel/build
