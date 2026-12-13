@@ -108,10 +108,12 @@ during a cat's workout is count edges.
 A load cell under the wheel base is read by an HX711 24-bit ADC
 (`avia,hx711` driver). The HX711 and the load-cell bridge are power-gated by
 a GPIO (`hx711_power-gpios`) and are dead except during a measurement: the
-scale is powered up, tared (5-sample average), and read once the wheel has
-been still for 3 seconds, then powered down again. The wheel auto-tares 10 s
-after boot (assuming an empty wheel) and hourly; tare and rotation counts are
-persisted across reboots in the settings storage partition.
+scale is powered up, read (one conversion), and powered down again once
+the wheel has been still for 3 seconds. The wheel auto-tares once -- 10 s
+after the first boot with no persisted tare (tare = 5-sample average,
+assuming an empty wheel); a restored tare survives restarts untouched and
+`scale tare` from the shell re-zeros on demand. Tare and rotation counts
+are persisted across reboots in the settings storage partition.
 
 ### Battery
 
