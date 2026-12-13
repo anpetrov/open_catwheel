@@ -11,10 +11,60 @@ sitting next to the wheel base. There is no board definition in this repo:
 the firmware is built for `nrf54l15dk/nrf54l15/cpuapp` and everything that
 differs on the module is described in `app/app.overlay`.
 
-> **The pin numbers in `app/app.overlay` are placeholders** -- the module
-> was swapped from the old EBYTE E73 (nRF52840) design and is not soldered
-> yet. Update the `#define`s at the top of the overlay once the wiring is
-> known; no C file references raw pins.
+### Power path
+
+The board is deliberately minimal: a 3x AA pack (up to ~4.8 V), an
+**MCP1702** 3.3 V LDO for the module / rotation sensor / load-switch input,
+and a **TPS22929D** load switch that power-gates the HX711 *and its
+load-cell bridge* from the 3.3 V rail (P1.05 drives its EN).
+
+```
+                     ┌──────────────────────┐ VIN
+  3x AA pack ────────┤   MCP1702  3.3 V     ├──── 3.3 V ──┬──────── ME54BS01 VDD
+  (Vbat ≤ ~4.8 V)    │   LDO, Iq ~1.6 uA    │             ├──────── LF21235TMR VDD
+                     └──────────────────────┘             │  VIN
+                                                ┌─────────┴────────┐
+                                                │    TPS22929D     ├── V+ ── HX711
+                                                │ EN=0: Iq ~0.1 uA │          + load-cell
+                                                └────────▲─────────┘            bridge
+                                                         │ EN
+   (divider taps the RAW pack, not any rail)             │
+  Vbat ── [R1 2.2M] ──┬── [R2 220k] ── GND               ├── P1.05  scale_power()
+                      └── P1.11 / AIN4  (+100nF)         ├── P1.14 ────> HX711 SCK
+                          -> battery mV x11              ├── P1.06 <───> HX711 DOUT
+                                                         └── P1.04 <─── LF21235TMR OUT
+
+  all blocks share the pack GND; ME54BS01 = nRF54L15 module
+```
+
+Measured power (PPK2 as the 4.5 V source, device idle/attached as Thread
+MTD SED, scale rail off):
+
+| Path | Current |
+|------|---------|
+| Whole board @ 4.5 V | **~110 µA** |
+| ME54BS01 alone (rail hijacked, 3.3 V injected) | ~50 µA |
+| battery divider 2.2M/220k @ 4.5 V | ~1.9 µA |
+| MCP1702 quiescent | 1.6 µA typ |
+| LF21235TMR | 1.5 µA |
+| TPS22929D, EN = 0 | ~0.1 µA |
+
+(A linear LDO draws its output current from the battery too, so "nRF at
+3.3 V injected" and "nRF fed via the LDO from 4.5 V" are directly
+comparable -- the difference is only the LDO's own quiescent current.)
+
+**Open question: where do the remaining ~55 µA go?** Everything accounted
+for on the board side sums to ~5 µA. Suspects, in order:
+
+1. **Is the LDO really an MCP1702?** The pin-compatible MCP1700 draws
+   ~60 µA quiescent -- eerily close to the entire discrepancy, and the
+   part numbers differ by one digit. Check the marking.
+2. **EN / switch not fully off.** With EN = 0 the TPS22929 should read
+   ~0.1 µA; if the board ever added a pull-up on EN it would fight the
+   nRF's internal ~13 k pull-down on P1.05. Idle check: HX711 V+ must
+   measure 0 V and P1.05/EN below 0.4 V.
+3. Leaky bulk capacitors on the 4.5 V side (electrolytic/tantalum
+   leakage is µA-scale at these sizes).
 
 ### Rotation detection
 
@@ -66,10 +116,11 @@ no internal VDD input, unlike the nRF52 this port came from):
 2.2M/220k gives an exact 1/11 ratio (2.2M = 10 x 220k), so the pin sees
 <= 0.44 V at 4.8 V, sampled at gain 1 against the 0.9 V internal reference,
 and the chain drains <= 2 uA -- the tap is on the raw pack, not the switched
-HX711 rail (that switch feeds a 3.3 V regulator, which says nothing about
-the cells). A 100 nF reservoir across R2 is recommended but not mandatory
-here: R1||R2 = 200k already settles within the SADC's 40 us acquisition
-ceiling, and the cap mainly pre-stiffens the node and filters divider noise.
+rail (the TPS22929 switches the MCP1702's regulated 3.3 V, which says
+nothing about the cells). A 100 nF reservoir across R2 is recommended but not
+mandatory here: R1||R2 = 200k already settles within the SADC's 40 us
+acquisition ceiling, and the cap mainly pre-stiffens the node and filters
+divider noise.
 `battery_level()` multiplies the pin millivolts by
 `BATTERY_DIVIDER_X100` (1100 = x11.00); the result is published as the
 `voltage` field (battery millivolts, e.g. `{"distance": 512, "weight": 3820,
@@ -143,6 +194,24 @@ Also, separate sensor for weight:
     "unit_of_measurement":"g",
     "value_template":"{{ value_json.weight}}",
     "unique_id":"cat_wheel_02",
+    "device":{
+       "identifiers":[
+           "cat_wheel_01"
+       ],
+       "name":"cat wheel"
+    }
+}
+```
+
+And battery voltage (`voltage` is raw battery millivolts):
+```
+  mosquitto_pub -r -h MQTT_SERVER_IP -p 1883 -t "homeassistant/sensor/catwheelB/config" -f
+  {
+    "device_class":"voltage",
+    "state_topic":"homeassistant/sensor/catwheel/state",
+    "unit_of_measurement":"V",
+    "value_template":"{{ value_json.voltage / 1000 }}",
+    "unique_id":"cat_wheel_03",
     "device":{
        "identifiers":[
            "cat_wheel_01"
