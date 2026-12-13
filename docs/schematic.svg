@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="920" viewBox="0 0 1240 920" font-family="DejaVu Sans, Arial, sans-serif">
+  <rect width="1240" height="920" fill="#ffffff"/>
+
+  <!-- ============ WIRES ============ -->
+  <g stroke="#1a1a1a" stroke-width="1.6" fill="none">
+    <!-- Vbat: battery + to LDO IN, divider tap at x=180, C1 tap at x=225 -->
+    <path d="M110,190 V120 H250"/>
+    <!-- 3.3 V rail: LDO OUT across the top -->
+    <path d="M390,120 H1160" stroke-width="2.2"/>
+    <!-- battery - to GND -->
+    <path d="M110,240 V312"/>
+    <!-- battery divider -->
+    <path d="M180,120 V155"/>
+    <path d="M180,195 V240"/>
+    <path d="M180,240 V255"/>
+    <path d="M180,295 V325"/>
+    <!-- divider cap loop -->
+    <path d="M180,240 H215 V255"/>
+    <path d="M215,265 V305 H180"/>
+    <path d="M180,305 V325"/>
+    <!-- C1 (LDO input cap) -->
+    <path d="M225,120 V150"/>
+    <path d="M225,160 V185"/>
+    <!-- C2 (LDO output cap) -->
+    <path d="M405,120 V150"/>
+    <path d="M405,160 V185"/>
+    <!-- LDO GND -->
+    <path d="M320,160 V185"/>
+    <!-- battery divider node A to module P1.11 -->
+    <path d="M180,240 H560"/>
+    <!-- module VDD from 3.3 V rail -->
+    <path d="M700,200 V120"/>
+    <!-- TPS22929 VIN from rail -->
+    <path d="M430,120 V380"/>
+    <!-- TPS VOUT -> scale rail -> HX711 VCC / bridge E+ -->
+    <path d="M400,400 H160 V680 H940" stroke-width="2.2"/>
+    <path d="M700,680 V760 H620"/>
+    <path d="M940,680 V740 H980"/>
+    <!-- TPS GND -->
+    <path d="M470,470 V492"/>
+    <!-- P1.05 -> TPS EN -->
+    <path d="M560,330 H490 V440 H540"/>
+    <!-- TMR VDD from rail, bypass cap -->
+    <path d="M940,120 V200"/>
+    <path d="M1080,120 V190"/>
+    <path d="M1080,200 V225"/>
+    <!-- TMR OUT -> P1.04 -->
+    <path d="M900,240 H860"/>
+    <!-- module GND -->
+    <path d="M600,640 V655"/>
+    <!-- P1.06 -> HX711 DOUT, P1.14 -> HX711 PD_SCK -->
+    <path d="M680,640 V710"/>
+    <path d="M780,640 V710"/>
+    <!-- bridge to HX711 channel A -->
+    <path d="M980,780 H900"/>
+    <path d="M980,820 H900"/>
+    <!-- bridge E- to GND -->
+    <path d="M980,860 H950 V872"/>
+    <!-- HX711 AGND -->
+    <path d="M760,870 V884"/>
+  </g>
+
+  <!-- ============ JUNCTION DOTS ============ -->
+  <g fill="#1a1a1a">
+    <circle cx="180" cy="120" r="3"/>
+    <circle cx="225" cy="120" r="3"/>
+    <circle cx="405" cy="120" r="3"/>
+    <circle cx="430" cy="120" r="3"/>
+    <circle cx="700" cy="120" r="3"/>
+    <circle cx="940" cy="120" r="3"/>
+    <circle cx="1080" cy="120" r="3"/>
+    <circle cx="180" cy="240" r="3"/>
+    <circle cx="180" cy="305" r="3"/>
+    <circle cx="700" cy="680" r="3"/>
+  </g>
+
+  <!-- ============ GROUND SYMBOLS ============ -->
+  <g stroke="#1a1a1a" stroke-width="1.6">
+    <!-- battery -->
+    <path d="M96,312 H124 M101,318 H119 M106,324 H114"/>
+    <!-- divider (R2 / C bottom) -->
+    <path d="M166,325 H194 M171,331 H189 M176,337 H184"/>
+    <!-- C1 -->
+    <path d="M211,185 H239 M216,191 H234 M221,197 H229"/>
+    <!-- C2 -->
+    <path d="M391,185 H419 M396,191 H414 M401,197 H409"/>
+    <!-- LDO -->
+    <path d="M306,185 H334 M311,191 H329 M316,197 H324"/>
+    <!-- TPS22929 -->
+    <path d="M456,492 H484 M461,498 H479 M466,504 H474"/>
+    <!-- module -->
+    <path d="M586,655 H614 M591,661 H609 M596,667 H604"/>
+    <!-- C3 (TMR bypass) -->
+    <path d="M1066,225 H1094 M1071,231 H1089 M1076,237 H1084"/>
+    <!-- HX711 AGND -->
+    <path d="M746,884 H774 M751,890 H769 M756,896 H764"/>
+    <!-- bridge E- -->
+    <path d="M936,872 H964 M941,878 H959 M946,884 H954"/>
+  </g>
+
+  <!-- ============ BATTERY BT1 ============ -->
+  <g stroke="#1a1a1a" stroke-width="2.2">
+    <path d="M93,200 H127 M101,208 H119"/>
+    <path d="M93,216 H127 M101,224 H119"/>
+    <path d="M93,232 H127 M101,240 H119"/>
+  </g>
+  <text x="122" y="152" font-size="14" fill="#1a1a1a">+</text>
+  <text x="122" y="290" font-size="14" fill="#1a1a1a">&#8722;</text>
+  <text x="30" y="348" font-size="12" fill="#1a1a1a">BT1 &#8212; 3&#215; AA pack</text>
+  <text x="30" y="364" font-size="12" fill="#1a1a1a">Vbat &#8804; 4.8 V fresh</text>
+  <text x="128" y="112" font-size="12" fill="#1a1a1a">Vbat</text>
+
+  <!-- ============ BATTERY DIVIDER ============ -->
+  <!-- R1 -->
+  <rect x="173" y="155" width="14" height="40" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.6"/>
+  <text x="166" y="172" font-size="11" fill="#1a1a1a" text-anchor="end">R1 2.2 M&#937; 1%</text>
+  <text x="166" y="186" font-size="11" fill="#1a1a1a" text-anchor="end">(&#8801; 10&#215; R2)</text>
+  <!-- R2 -->
+  <rect x="173" y="255" width="14" height="40" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.6"/>
+  <text x="166" y="272" font-size="11" fill="#1a1a1a" text-anchor="end">R2 220 k&#937; 1%</text>
+  <text x="166" y="286" font-size="11" fill="#1a1a1a" text-anchor="end">exact 1/11</text>
+  <!-- C 100nF -->
+  <g stroke="#1a1a1a" stroke-width="2.2">
+    <path d="M203,255 H227 M203,265 H227"/>
+  </g>
+  <text x="232" y="263" font-size="11" fill="#1a1a1a">C 100 nF</text>
+  <!-- node label -->
+  <text x="300" y="232" font-size="12" fill="#1a1a1a">P1.11 / AIN4</text>
+  <text x="330" y="256" font-size="11" fill="#1a1a1a">battery sense</text>
+  <!-- caps -->
+  <g stroke="#1a1a1a" stroke-width="2.2">
+    <path d="M213,150 H237 M213,160 H237"/>
+    <path d="M393,150 H417 M393,160 H417"/>
+    <path d="M1068,190 H1092 M1068,200 H1092"/>
+  </g>
+  <text x="225" y="212" font-size="11" fill="#1a1a1a" text-anchor="middle">C1 1 &#181;F</text>
+  <text x="405" y="212" font-size="11" fill="#1a1a1a" text-anchor="middle">C2 1 &#181;F</text>
+  <text x="1096" y="198" font-size="11" fill="#1a1a1a">C3 100 nF</text>
+
+  <!-- ============ U1 MCP1702 ============ -->
+  <rect x="250" y="80" width="140" height="80" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.8"/>
+  <text x="320" y="110" font-size="13" font-weight="bold" fill="#1a1a1a" text-anchor="middle">MCP1702-3.3</text>
+  <text x="320" y="128" font-size="11" fill="#1a1a1a" text-anchor="middle">LDO &#183; Iq ~1.6 &#181;A</text>
+  <text x="320" y="146" font-size="11" fill="#1a1a1a" text-anchor="middle">U1</text>
+  <text x="256" y="114" font-size="10" fill="#1a1a1a">IN</text>
+  <text x="384" y="114" font-size="10" fill="#1a1a1a" text-anchor="end">OUT</text>
+
+  <!-- ============ U2 TPS22929D ============ -->
+  <rect x="400" y="380" width="140" height="90" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.8"/>
+  <text x="470" y="410" font-size="13" font-weight="bold" fill="#1a1a1a" text-anchor="middle">TPS22929D</text>
+  <text x="470" y="428" font-size="11" fill="#1a1a1a" text-anchor="middle">load switch</text>
+  <text x="470" y="458" font-size="11" fill="#1a1a1a" text-anchor="middle">U2</text>
+  <text x="436" y="398" font-size="10" fill="#1a1a1a">VIN</text>
+  <text x="406" y="416" font-size="10" fill="#1a1a1a">VOUT</text>
+  <text x="534" y="444" font-size="10" fill="#1a1a1a" text-anchor="end">EN</text>
+  <text x="200" y="392" font-size="12" fill="#1a1a1a">SW 3.3 V &#8212; scale rail</text>
+
+  <!-- ============ ME54BS01 MODULE ============ -->
+  <rect x="560" y="200" width="300" height="440" fill="#fbfbfb" stroke="#1a1a1a" stroke-width="2.4"/>
+  <text x="710" y="252" font-size="16" font-weight="bold" fill="#1a1a1a" text-anchor="middle">ME54BS01</text>
+  <text x="710" y="274" font-size="12" fill="#1a1a1a" text-anchor="middle">(nRF54L15 module)</text>
+  <text x="710" y="304" font-size="12" fill="#1a1a1a" text-anchor="middle">P1.04 &#8592; LF21235TMR OUT (no pull)</text>
+  <text x="710" y="324" font-size="12" fill="#1a1a1a" text-anchor="middle">P1.05 &#8594; TPS22929 EN (pull-down)</text>
+  <text x="710" y="344" font-size="12" fill="#1a1a1a" text-anchor="middle">P1.06 &#8596; HX711 DOUT (pull-down)</text>
+  <text x="710" y="364" font-size="12" fill="#1a1a1a" text-anchor="middle">P1.11 &#8592; battery divider (SAADC AIN4)</text>
+  <text x="710" y="384" font-size="12" fill="#1a1a1a" text-anchor="middle">P1.14 &#8594; HX711 SCK</text>
+  <text x="710" y="416" font-size="11" fill="#1a1a1a" text-anchor="middle">Thread MTD SED &#183; MCUmgr UDP OTA</text>
+  <text x="710" y="436" font-size="11" fill="#1a1a1a" text-anchor="middle">shell: RTT + telnet &#183; logs: network</text>
+  <text x="710" y="456" font-size="11" fill="#1a1a1a" text-anchor="middle">no console UART (CONFIG_SERIAL=n)</text>
+  <text x="710" y="488" font-size="11" fill="#1a1a1a" text-anchor="middle">LFCLK = internal RC (no 32 kHz xtal)</text>
+  <text x="710" y="508" font-size="11" fill="#1a1a1a" text-anchor="middle">3.3 V from MCP1702 &#183; Vbat &#8804; 4.8 V</text>
+  <!-- pin stub labels -->
+  <text x="706" y="216" font-size="10" fill="#1a1a1a">VDD</text>
+  <text x="568" y="234" font-size="10" fill="#1a1a1a">P1.11</text>
+  <text x="568" y="324" font-size="10" fill="#1a1a1a">P1.05</text>
+  <text x="852" y="234" font-size="10" fill="#1a1a1a" text-anchor="end">P1.04</text>
+  <text x="594" y="632" font-size="10" fill="#1a1a1a" text-anchor="end">GND</text>
+  <text x="672" y="632" font-size="10" fill="#1a1a1a" text-anchor="end">P1.06</text>
+  <text x="788" y="632" font-size="10" fill="#1a1a1a">P1.14</text>
+
+  <!-- ============ DEBUG HEADER (dashed) ============ -->
+  <rect x="920" y="330" width="200" height="92" fill="none" stroke="#1a1a1a" stroke-width="1.4" stroke-dasharray="6 4"/>
+  <path d="M860,376 H920" stroke="#1a1a1a" stroke-width="1.4" stroke-dasharray="6 4" fill="none"/>
+  <text x="1020" y="356" font-size="12" font-weight="bold" fill="#1a1a1a" text-anchor="middle">SWD + RTT header</text>
+  <text x="1020" y="374" font-size="11" fill="#1a1a1a" text-anchor="middle">(SEGGER probe:</text>
+  <text x="1020" y="390" font-size="11" fill="#1a1a1a" text-anchor="middle">RTT shell / logs)</text>
+  <text x="1020" y="410" font-size="10" fill="#1a1a1a" text-anchor="middle">SWDIO &#183; SWCLK &#183; GND</text>
+
+  <!-- ============ LF21235TMR ============ -->
+  <rect x="900" y="200" width="120" height="80" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.8"/>
+  <text x="960" y="230" font-size="13" font-weight="bold" fill="#1a1a1a" text-anchor="middle">LF21235TMR</text>
+  <text x="960" y="248" font-size="11" fill="#1a1a1a" text-anchor="middle">TMR switch</text>
+  <text x="960" y="264" font-size="11" fill="#1a1a1a" text-anchor="middle">push-pull &#183; 1.5 &#181;A</text>
+  <text x="948" y="194" font-size="10" fill="#1a1a1a">VDD</text>
+  <text x="896" y="234" font-size="10" fill="#1a1a1a" text-anchor="end">OUT</text>
+  <text x="900" y="300" font-size="11" fill="#1a1a1a">no pull on P1.04 &#8212;</text>
+  <text x="900" y="315" font-size="11" fill="#1a1a1a">push-pull output</text>
+
+  <!-- ============ U3 HX711 ============ -->
+  <rect x="620" y="710" width="280" height="160" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.8"/>
+  <text x="760" y="738" font-size="14" font-weight="bold" fill="#1a1a1a" text-anchor="middle">HX711</text>
+  <text x="760" y="756" font-size="11" fill="#1a1a1a" text-anchor="middle">24-bit ADC &#183; ch A &#215;128</text>
+  <text x="688" y="726" font-size="10" fill="#1a1a1a">DOUT</text>
+  <text x="788" y="726" font-size="10" fill="#1a1a1a">PD_SCK</text>
+  <text x="628" y="754" font-size="10" fill="#1a1a1a">VCC</text>
+  <text x="892" y="774" font-size="10" fill="#1a1a1a" text-anchor="end">INA+</text>
+  <text x="892" y="814" font-size="10" fill="#1a1a1a" text-anchor="end">INA&#8722;</text>
+  <text x="628" y="784" font-size="10" fill="#1a1a1a">VSUP=AVDD=DVDD</text>
+  <text x="628" y="798" font-size="10" fill="#1a1a1a">(on-chip reg. unused)</text>
+  <text x="760" y="826" font-size="10" fill="#1a1a1a" text-anchor="middle">VFB &#183; XI &#183; RATE &#8594; AGND</text>
+  <text x="760" y="841" font-size="10" fill="#1a1a1a" text-anchor="middle">XI&#8594;GND: internal osc, 10 SPS</text>
+  <text x="760" y="856" font-size="10" fill="#1a1a1a" text-anchor="middle">BASE &#183; VBG &#183; XO &#183; INB&#177; NC</text>
+  <text x="628" y="726" font-size="10" fill="#1a1a1a">U3</text>
+
+  <!-- ============ LOAD CELL ============ -->
+  <rect x="980" y="710" width="190" height="170" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.8"/>
+  <text x="1075" y="756" font-size="13" font-weight="bold" fill="#1a1a1a" text-anchor="middle">LOAD CELL</text>
+  <text x="1075" y="776" font-size="11" fill="#1a1a1a" text-anchor="middle">Wheatstone bridge</text>
+  <text x="1075" y="794" font-size="11" fill="#1a1a1a" text-anchor="middle">4-wire &#183; ratiometric</text>
+  <text x="1075" y="824" font-size="10" fill="#1a1a1a" text-anchor="middle">excited from AVDD,</text>
+  <text x="1075" y="838" font-size="10" fill="#1a1a1a" text-anchor="middle">so drift cancels</text>
+  <text x="988" y="734" font-size="10" fill="#1a1a1a">E+</text>
+  <text x="988" y="774" font-size="10" fill="#1a1a1a">A+</text>
+  <text x="988" y="814" font-size="10" fill="#1a1a1a">A&#8722;</text>
+  <text x="988" y="854" font-size="10" fill="#1a1a1a">E&#8722;</text>
+
+  <!-- ============ RAIL / MISC LABELS ============ -->
+  <text x="415" y="110" font-size="13" font-weight="bold" fill="#1a1a1a">3.3 V</text>
+  <text x="480" y="672" font-size="12" fill="#1a1a1a">SW 3.3 V (cont.)</text>
+
+  <!-- ============ TITLE BLOCK ============ -->
+  <rect x="40" y="700" width="330" height="180" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.8"/>
+  <text x="205" y="728" font-size="14" font-weight="bold" fill="#1a1a1a" text-anchor="middle">OPEN CATWHEEL &#8212; ME54BS01 BOARD</text>
+  <text x="205" y="750" font-size="11" fill="#1a1a1a" text-anchor="middle">nRF54L15 &#183; Thread MTD SED &#183; 3&#215; AA</text>
+  <text x="205" y="768" font-size="11" fill="#1a1a1a" text-anchor="middle">rev A &#8212; 2026-12-13</text>
+  <text x="205" y="794" font-size="11" fill="#1a1a1a" text-anchor="middle">Soldered wiring per app/app.overlay:</text>
+  <text x="205" y="812" font-size="11" fill="#1a1a1a" text-anchor="middle">P1.04 rotation &#183; P1.05 scale EN</text>
+  <text x="205" y="830" font-size="11" fill="#1a1a1a" text-anchor="middle">P1.06 DOUT &#183; P1.11 AIN4 &#183; P1.14 SCK</text>
+  <text x="205" y="852" font-size="10" fill="#1a1a1a" text-anchor="middle">All grounds common (pack &#8722;). Idle ~110 &#181;A.</text>
+  <text x="205" y="868" font-size="10" fill="#1a1a1a" text-anchor="middle">Caps per datasheet &#8212; verify vs assembled board.</text>
+</svg>

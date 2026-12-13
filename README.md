@@ -11,6 +11,15 @@ sitting next to the wheel base. There is no board definition in this repo:
 the firmware is built for `nrf54l15dk/nrf54l15/cpuapp` and everything that
 differs on the module is described in `app/app.overlay`.
 
+![Board schematic](docs/schematic.svg)
+
+Full-size: [docs/schematic.svg](docs/schematic.svg)
+([PNG](docs/schematic.png)). Drawn from the soldered wiring in
+`app/app.overlay` and the power path below; the HX711 pin names follow the
+Avia datasheet (on-chip regulator unused: `VSUP = AVDD = DVDD`,
+`VFB`/`XI`/`RATE` to AGND, bridge excited from `AVDD` so the measurement is
+ratiometric).
+
 ### Power path
 
 The board is deliberately minimal: a 3x AA pack (up to ~4.8 V), an
