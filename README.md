@@ -156,10 +156,11 @@ All from `app/app.overlay` -- soldered wiring of the ME54BS01 board:
 P1.04..P1.07 are the DK `uart20` console pads, so the serial console,
 serial shell and UART log backend are all off (`CONFIG_SERIAL=n` +
 `&uart20` disabled) -- they would fight the sensors for the pads via
-`pinctrl`. Debug output goes to RTT (console, shell and logs over SEGGER),
-the interactive shell is telnet over Thread; the LF clock on the nRF54L15
-runs from the internal RC oscillator, as in open_catwheel_display -- no
-32 kHz crystal is assumed.
+`pinctrl`. Debug output instead goes over SEGGER RTT (shell backend, not
+the console) and the network log backend (TCP), the interactive shell is
+telnet over Thread; the LF clock on the nRF54L15 runs from the internal
+RC oscillator, as in open_catwheel_display -- no 32 kHz crystal is
+assumed.
 
 ## building
 From the west workspace root (the folder containing `.west/`):

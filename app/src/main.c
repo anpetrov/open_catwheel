@@ -141,12 +141,21 @@ out:
 }
 
 static int cmd_tare(const struct shell *sh, size_t argc, char *argv[]) {
+  /* Same mutual exclusion as the periodic tare: a manual tare must not
+   * interleave its scale_power() toggles and driver fetches with a
+   * measurement in flight (they would see a dead rail and -EACCES/-EIO).
+   */
+  if (k_mutex_lock(&scale_mutex, K_NO_WAIT) != 0) {
+    LOG_ERR("scale in use, retry tare!");
+    return -EBUSY;
+  }
   scale_power(1);
   const struct device *hx711_dev = DEVICE_DT_GET_ANY(avia_hx711);
   int32_t tare = avia_hx711_tare(hx711_dev, 5);
   LOG_INF("manual new tare = %d", tare);
   scale_power(0);
   tare_save(tare);
+  k_mutex_unlock(&scale_mutex);
   return 0;
 }
 
@@ -440,6 +449,7 @@ static int publisher(void) {
     rc = process_mqtt_and_sleep(&client_ctx, APP_SLEEP_MSECS);
     if (rc == 0) {
       LOG_INF("publish success");
+      r = 0;
       break;
     }
 
@@ -455,15 +465,15 @@ static int publisher(void) {
 }
 
 static int start_app(void) {
-  uint32_t events;
   for (;;) {
     int r = 0, i = 0;
     LOG_INF("waiting..");
-    events = k_event_wait(&motion_detected, 0xFFF, true, K_FOREVER);
+    /* k_event_wait(event, mask, reset, K_FOREVER): wakes on ANY of the
+     * 12 event bits and clears them; the cooldown work only ever sets
+     * 0x001, so the mask and the (dead) zero-check below are belt and
+     * braces. */
+    k_event_wait(&motion_detected, 0xFFF, true, K_FOREVER);
     LOG_INF("got event");
-    if (events == 0) {
-      LOG_ERR("end of universe and no event :(");
-    }
     const struct device *hx711_dev = DEVICE_DT_GET_ANY(avia_hx711);
 
     if (k_mutex_lock(&scale_mutex, K_NO_WAIT) == 0) {

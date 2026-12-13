@@ -37,22 +37,24 @@ static void apply_child_low_power(const char *why)
 	const struct device *cons = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
 	int rc;
 
+	/* The console suspend and the RAM power-down are independent: a
+	 * console that cannot be suspended must not leave every unused
+	 * RAM section powered up (the constant ~100 uA step described
+	 * above), so warn and fall through rather than bail out.
+	 */
 	if (!device_is_ready(cons)) {
-		LOG_WRN("%s: console not ready -- staying awake", why);
-		return;
+		LOG_WRN("%s: console not ready -- staying awake on the console", why);
+	} else {
+		rc = pm_device_action_run(cons, PM_DEVICE_ACTION_SUSPEND);
+		if (rc != 0 && rc != -EALREADY) {
+			LOG_WRN("%s: console suspend failed (%d), staying awake on the console", why, rc);
+		} else {
+			/* -EALREADY just says it was already suspended, which is the state
+			 * wanted anyway. Re-running is cheap and harmless, which matters
+			 * because this is now called from two places. */
+			LOG_INF("%s: console suspended (%d)", why, rc);
+		}
 	}
-
-	rc = pm_device_action_run(cons, PM_DEVICE_ACTION_SUSPEND);
-	if (rc != 0 && rc != -EALREADY) {
-		LOG_WRN("%s: console suspend failed (%d), staying awake", why,
-			rc);
-		return;
-	}
-
-	/* -EALREADY just says it was already suspended, which is the state
-	 * wanted anyway. Re-running is cheap and harmless, which matters
-	 * because this is now called from two places. */
-	LOG_INF("%s: console suspended (%d)", why, rc);
 #endif /* CONFIG_SERIAL */
 
 #if defined(CONFIG_RAM_POWER_DOWN_LIBRARY)
