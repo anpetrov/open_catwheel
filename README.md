@@ -236,8 +236,8 @@ And battery voltage (`voltage` is raw battery millivolts):
   {
     "device_class":"voltage",
     "state_topic":"homeassistant/sensor/catwheel/state",
-    "unit_of_measurement":"V",
-    "value_template":"{{ value_json.voltage / 1000 }}",
+    "unit_of_measurement":"mV",
+    "value_template":"{{ value_json.voltage }}",
     "unique_id":"cat_wheel_03",
     "device":{
        "identifiers":[
