@@ -53,6 +53,18 @@ static const struct gpio_dt_spec rotation =
 static const struct gpio_dt_spec hx711_pwr =
     GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), hx711_power_gpios);
 
+/* HX711 SCK/DOUT, also owned by scale_power(): an unpowered HX711 is
+ * nothing but ESD clamp diodes on its pins, so while the load switch has
+ * the chip's rail dead, both lines must be clamped LOW -- a pull-up or a
+ * driven high there sources ~250 uA through the diode into the dead rail
+ * and the load-cell bridge (8x the SED idle). While powered they are the
+ * driver's pins (DOUT input + DT pull-down, see app.overlay).
+ */
+static const struct gpio_dt_spec hx711_sck =
+    GPIO_DT_SPEC_GET(DT_NODELABEL(hx711), sck_gpios);
+static const struct gpio_dt_spec hx711_dout =
+    GPIO_DT_SPEC_GET(DT_NODELABEL(hx711), dout_gpios);
+
 atomic_t g_triggers = ATOMIC_INIT(0x0);
 int32_t g_weight = 0;
 bool g_first_tare = true;
@@ -62,10 +74,25 @@ K_EVENT_DEFINE(motion_detected);
 void scale_power(bool on) {
   if (on) {
     gpio_pin_set_dt(&hx711_pwr, 1);
+    /* Hand DOUT back to the driver: input with the DT pull-down, and
+     * re-arm the falling-edge "data ready" interrupt that clamping it
+     * to an output below disabled. Conversions restart within ~400 ms
+     * of power-up, inside the settling sleep.
+     */
+    gpio_pin_configure_dt(&hx711_dout, GPIO_INPUT);
+    gpio_pin_interrupt_configure_dt(&hx711_dout, GPIO_INT_EDGE_TO_INACTIVE);
     // datasheets says 400 ms typ
     k_sleep(K_MSEC(500));
   } else {
     gpio_pin_set_dt(&hx711_pwr, 0);
+    /* Clamp both lines into the dead chip low (see the specs above):
+     * that is the actual anti-leak state. SCK ends every transaction
+     * low already, but only hx711_cycle guarantees it -- set it here
+     * defensively, and output mode also silences the DOUT interrupt
+     * so a floating unpowered chip cannot wake us.
+     */
+    gpio_pin_configure_dt(&hx711_sck, GPIO_OUTPUT_INACTIVE);
+    gpio_pin_configure_dt(&hx711_dout, GPIO_OUTPUT_INACTIVE);
   }
 }
 

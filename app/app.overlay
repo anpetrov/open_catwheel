@@ -52,11 +52,17 @@
 };
 
 / {
-	hx711 {
+	hx711: hx711 {
 		compatible = "avia,hx711";
 		status = "okay";
 		label = "HX711";
-		dout-gpios = <&gpio1 HX711_DOUT_PIN (GPIO_ACTIVE_HIGH | GPIO_PULL_UP)>;
+		/* PULL_DOWN, not PULL_UP: with the load switch off the HX711
+		 * is an unpowered chip whose pins are just ESD diodes into a
+		 * dead rail -- a pull-up here sourced ~250 uA out of P1.06
+		 * through the diode and the load-cell bridge. The pull-down
+		 * reverse-biases them; the HX711 drives DOUT push-pull while
+		 * alive, so the pull is free. */
+		dout-gpios = <&gpio1 HX711_DOUT_PIN (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
 		sck-gpios = <&gpio1 HX711_SCK_PIN GPIO_ACTIVE_HIGH>;
 	};
 };
