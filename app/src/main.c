@@ -67,11 +67,12 @@ static const struct gpio_dt_spec hx711_dout =
 
 atomic_t g_triggers = ATOMIC_INIT(0x0);
 int32_t g_weight = 0;
-/* True until a tare exists: cleared when one is restored from settings
- * at boot or measured since. Taring happens only while this is set
- * (first real tare) or on an explicit 'scale tare' from the console --
- * a restored tare survives restarts untouched. */
-bool g_need_tare = true;
+
+/* Auto-tare guard: a load heavier than this means the cat is on the
+ * wheel -- skip that tare cycle. Lighter reads (an empty scale plus
+ * whatever drift accumulated) are re-zeroed away: that is the
+ * load-cell drift correction, and the point of the periodic tare. */
+#define TARE_MAX_LOAD_G 2000
 
 K_EVENT_DEFINE(motion_detected);
 
@@ -114,6 +115,7 @@ static void tare_save(int32_t tare) {
 
 void tare_work_handler(struct k_work *work) {
   const struct device *hx711_dev = DEVICE_DT_GET_ANY(avia_hx711);
+  int32_t cur_weight;
 
   if (k_mutex_lock(&scale_mutex, K_NO_WAIT) != 0) {
     // it is already measuring, skip tarring
@@ -121,18 +123,18 @@ void tare_work_handler(struct k_work *work) {
     return;
   }
 
-  if (!g_need_tare) {
-    /* A tare exists (restored from settings or measured since boot):
-     * only 'scale tare' from the console re-tares from here on. */
-    LOG_INF("tare already established, auto tare skipped");
+  cur_weight = measure(hx711_dev);
+  if (cur_weight == 0) {
+    LOG_ERR("0 weight skipping tarring!");
     goto out;
   }
 
-  LOG_INF("taring (no persisted tare)");
-
-  int32_t cur_weight = measure(hx711_dev);
-  if (cur_weight == 0) {
-    LOG_ERR("0 weight skipping tarring!");
+  /* Drift correction: re-tare when the scale reads light, skip when
+   * something heavy sits on it (the cat). No first-tare bypass: a
+   * restart with the cat on the wheel must not bake the cat into the
+   * tare -- the persisted one stays until a light moment. */
+  if (abs(cur_weight) > TARE_MAX_LOAD_G) {
+    LOG_INF("weight of %d g on the scale, skipping tare", cur_weight);
     goto out;
   }
 
@@ -141,7 +143,6 @@ void tare_work_handler(struct k_work *work) {
   LOG_INF("new tare = %d", tare);
   scale_power(0);
   tare_save(tare);
-  g_need_tare = false;
 out:
   k_mutex_unlock(&scale_mutex);
 }
@@ -163,15 +164,14 @@ static int cmd_tare(const struct shell *sh, size_t argc, char *argv[]) {
   LOG_INF("manual new tare = %d", tare);
   scale_power(0);
   tare_save(tare);
-  g_need_tare = false;
   k_mutex_unlock(&scale_mutex);
   return 0;
 }
 
 K_WORK_DEFINE(tare_work, tare_work_handler);
 static int cmd_autotare(const struct shell *sh, size_t argc, char *argv[]) {
-  /* Runs the boot tare path: tares only if no tare is established
-   * yet; otherwise logs the skip. Use 'scale tare' to force. */
+  /* Runs one auto-tare cycle: re-tares if the scale reads light, skips
+   * under load. 'scale tare' is the unconditional one. */
   k_work_submit(&tare_work);
   return 0;
 }
@@ -179,7 +179,8 @@ static int cmd_autotare(const struct shell *sh, size_t argc, char *argv[]) {
 SHELL_STATIC_SUBCMD_SET_CREATE(
     tare_command, SHELL_CMD(tare, NULL, "Tare the device\n", cmd_tare),
     SHELL_CMD(autotare, NULL,
-              "Auto tare (only if no tare established yet)\n", cmd_autotare),
+              "Auto tare (re-tares if light, skips under load)\n",
+              cmd_autotare),
     SHELL_SUBCMD_SET_END);
 
 SHELL_CMD_REGISTER(scale, &tare_command, "trigger tare", NULL);
@@ -553,9 +554,8 @@ static int persisted_settings_set(const char *name, size_t len,
       struct sensor_value val = {.val1 = tare, .val2 = 0};
       sensor_attr_set(scale_dev, HX711_SENSOR_CHAN_WEIGHT,
                       SENSOR_ATTR_OFFSET, &val);
-      /* The restored tare is authoritative: no boot tare on top of it
-       * (that is exactly the re-tare-on-restart this replaced). */
-      g_need_tare = false;
+      /* The fallback calibration from boot until the next light-load
+       * auto tare drift-corrects it. */
       LOG_INF("restored tare %d", tare);
     }
     return 0;
@@ -708,14 +708,12 @@ int main(void) {
 
   gpio_pin_configure_dt(&hx711_pwr, GPIO_OUTPUT_INACTIVE);
 
-  /* First boot (or after a settings wipe): tare once, 10 s after boot
-   * to let the stack settle. A restored tare (settings_load() ran
-   * synchronously above) means the scale is already calibrated -- do
-   * not re-tare on restart; 'scale tare' from the console is the only
-   * way to re-zero from then on. */
-  if (g_need_tare) {
-    k_timer_start(&tare_timer, K_SECONDS(10), K_NO_WAIT);
-  }
+  /* Auto tare: first fire 10 s after boot (lets the stack settle; on a
+   * fresh board with no persisted tare this is the first real tare),
+   * then hourly for load-cell drift correction. Each fire re-zeros only
+   * when the scale reads light -- a heavy read means the cat is on the
+   * wheel and the current tare (restored or last measured) stays. */
+  k_timer_start(&tare_timer, K_SECONDS(10), K_HOURS(1));
 
   exit(start_app());
   return 0;

@@ -109,11 +109,14 @@ A load cell under the wheel base is read by an HX711 24-bit ADC
 (`avia,hx711` driver). The HX711 and the load-cell bridge are power-gated by
 a GPIO (`hx711_power-gpios`) and are dead except during a measurement: the
 scale is powered up, read (one conversion), and powered down again once
-the wheel has been still for 3 seconds. The wheel auto-tares once -- 10 s
-after the first boot with no persisted tare (tare = 5-sample average,
-assuming an empty wheel); a restored tare survives restarts untouched and
-`scale tare` from the shell re-zeros on demand. Tare and rotation counts
-are persisted across reboots in the settings storage partition.
+the wheel has been still for 3 seconds. Tare is a 5-sample average and
+runs automatically: 10 s after boot, then hourly to correct load-cell
+drift. Each auto tare re-zeros only when the scale reads light (empty,
+plus accumulated drift); a read above 2 kg means the cat is on the wheel
+and the tare is left alone. A persisted tare is restored at boot, so a
+restart never re-zeros under load, and `scale tare` from the shell
+re-zeros unconditionally on demand. Tare and rotation counts are
+persisted across reboots in the settings storage partition.
 
 ### Battery
 
