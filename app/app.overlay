@@ -46,7 +46,7 @@
 / {
 	zephyr,user {
 		io-channels = <&adc 0>;
-		hx711_power-gpios = <&gpio1 HX711_PWR_PIN GPIO_ACTIVE_HIGH>;
+		hx711_power-gpios = <&gpio1 HX711_PWR_PIN (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
 		rotation-gpios = <&gpio1 ROTATION_PIN GPIO_ACTIVE_HIGH>;
 	};
 };
