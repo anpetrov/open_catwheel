@@ -125,7 +125,10 @@ plus accumulated drift); a read above 2 kg means the cat is on the wheel
 and the tare is left alone. A persisted tare is restored at boot, so a
 restart never re-zeros under load, and `scale tare` from the shell
 re-zeros unconditionally on demand. Tare and rotation counts are
-persisted across reboots in the settings storage partition.
+persisted across reboots in the settings storage partition (ZMS on
+RRAM); the persisted tare is only rewritten when it moves by ~1 g
+(~50 raw counts) or more, so the hourly drift correction does not churn
+the log.
 
 ### Battery
 

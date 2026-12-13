@@ -74,6 +74,17 @@ int32_t g_weight = 0;
  * load-cell drift correction, and the point of the periodic tare. */
 #define TARE_MAX_LOAD_G 2000
 
+/* ZMS write trim: the tare is re-measured hourly, but the PERSISTED copy
+ * only needs to move when the tare really moved. The driver computes
+ * weight = slope * (reading - offset) with slope = -20061e-6 g/count, so
+ * ~50 raw counts ~= 1 g: below that the stored value stays authoritative
+ * and the hourly cycle appends no record (less log churn, less RRAM
+ * word-line wear, no synchronous ZMS write in the tare thread). */
+#define TARE_SAVE_DELTA_COUNTS 50
+
+static int32_t g_tare_saved;
+static bool g_tare_saved_valid;
+
 K_EVENT_DEFINE(motion_detected);
 
 void scale_power(bool on) {
@@ -107,9 +118,21 @@ static void tare_save(int32_t tare) {
   if (tare <= 0) {
     return;
   }
+  if (g_tare_saved_valid &&
+      abs(tare - g_tare_saved) < TARE_SAVE_DELTA_COUNTS) {
+    /* Drift below ~1 g: the persisted copy is still good, skip the
+     * ZMS append. The driver offset is updated regardless (tare_work
+     * sets it), so the running weight keeps the fresh correction. */
+    LOG_DBG("tare moved %d counts (< %d), keeping persisted %d",
+            tare - g_tare_saved, TARE_SAVE_DELTA_COUNTS, g_tare_saved);
+    return;
+  }
   int rc = settings_save_one("persisted/tare", &tare, sizeof(tare));
   if (rc != 0) {
     LOG_ERR("tare save failed: %d", rc);
+  } else {
+    g_tare_saved = tare;
+    g_tare_saved_valid = true;
   }
 }
 
@@ -554,6 +577,10 @@ static int persisted_settings_set(const char *name, size_t len,
       struct sensor_value val = {.val1 = tare, .val2 = 0};
       sensor_attr_set(scale_dev, HX711_SENSOR_CHAN_WEIGHT,
                       SENSOR_ATTR_OFFSET, &val);
+      /* Seed the save-on-change baseline: the restored value IS the
+       * persisted one until the tare moves ~1 g away from it. */
+      g_tare_saved = tare;
+      g_tare_saved_valid = true;
       /* The fallback calibration from boot until the next light-load
        * auto tare drift-corrects it. */
       LOG_INF("restored tare %d", tare);
