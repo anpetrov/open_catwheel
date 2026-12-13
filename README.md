@@ -1,7 +1,10 @@
 # Open Catwheel run detector
 
-Detect 'onefastcat' wheel turning, and publish MQTT message with number of rotations.
-Uses Thread for communication, operates as Sleepy End Device.
+![cat running](docs/catwheel.gif)
+
+A small device that detects cat excercise wheel turning, and publish MQTT message with number
+of rotations. Uses Thread for communication, operates as Sleepy End Device. Battery operated,
+long life on 3xAA (>1year).
 
 ## Hardware
 
