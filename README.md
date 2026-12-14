@@ -117,8 +117,12 @@ during a cat's workout is count edges.
 
 ### Weight measurement
 
-A load cell under the wheel base is read by an HX711 24-bit ADC
-(`avia,hx711` driver). The HX711 and the load-cell bridge are power-gated by
+The load cell is bolted to the **base** of the wheel -- the platform the
+spinning ring and the cat rest on -- so the cat's weight passes through
+it: a cat on the wheel flexes the base and unbalances the cell's
+Wheatstone bridge by a few millivolts, and that is the published
+`weight`. The bridge is read by an HX711 24-bit ADC (`avia,hx711`
+driver). The HX711 and the load-cell bridge are power-gated by
 a GPIO (`hx711_power-gpios`) and are dead except during a measurement: the
 scale is powered up, read (one conversion), and powered down again once
 the wheel has been still for 3 seconds. Tare is a 5-sample average and
@@ -181,6 +185,21 @@ the console) and the network log backend (TCP), the interactive shell is
 telnet over Thread; the LF clock on the nRF54L15 runs from the internal
 RC oscillator, as in open_catwheel_display -- no 32 kHz crystal is
 assumed.
+
+### Sister project: open_catwheel_display
+
+This device only publishes numbers; the glanceable half of the pair is
+[open_catwheel_display](../open_catwheel_display) -- the same Minew
+ME54BS01 module, on an e-paper panel (IL3895 / SSD16xx fork), running on
+3x AAA with a multi-year battery budget of its own. It subscribes to
+`homeassistant/sensor/catwheel/display`, which Home Assistant
+repopulates from the `catwheel/state` payloads published above, and
+renders the current status on e-paper: each cat's average weight and
+step/distance counts.
+
+It is mounted next to the wheel on purpose: that is the at-a-glance view
+of the cats' workouts -- weight and steps on e-paper beside the wheel,
+instead of walking over to the HA panel or waking a tablet.
 
 ## building
 From the west workspace root (the folder containing `.west/`):
